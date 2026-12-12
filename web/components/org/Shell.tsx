@@ -287,10 +287,18 @@ function Topbar({ page, onMenu }: { page: Page; onMenu: () => void }) {
       <button type="button" className="ib tb-menu" onClick={onMenu} aria-label="Deschide meniul">
         <Menu size={16} strokeWidth={1.75} />
       </button>
-      <div className="tb-title" {...anim(0)}>
-        <I size={18} strokeWidth={1.75} />
-        <h1 style={{ font: "inherit" }}>{page.label}</h1>
-        <InfoButton text={page.about} label={`ce vezi pe pagina ${page.label}`} align="left" />
+      <div className="tb-head" {...anim(0)}>
+        <div className="tb-title">
+          <I size={18} strokeWidth={1.75} />
+          <h1 style={{ font: "inherit" }}>{page.label}</h1>
+          <InfoButton text={page.about} label={`ce vezi pe pagina ${page.label}`} align="left" />
+        </div>
+        {/* de ce contează pagina, într-un rând (text secundar) */}
+        {page.why && (
+          <p className="tb-why" title={page.why}>
+            {page.why}
+          </p>
+        )}
       </div>
       <span className="sp" />
       <div className={`live ${connected ? "" : "off"}`} role="status" {...anim(2)}>

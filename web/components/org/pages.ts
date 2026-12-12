@@ -5,7 +5,8 @@ import { Bell, LayoutDashboard, LifeBuoy, Smartphone, Store, Toilet, Users, Vide
 
 export type PageId = "acasa" | "alerte" | "multime" | "toalete" | "standuri" | "fani" | "camere" | "ajutor";
 export type Role = "fan" | "festival" | "sponsor";
-export type Page = { id: PageId; href: string; label: string; Icon: Icon; role: Role; about: string };
+/** `why`: rândul „de ce contează”, sub titlul din bara de sus (text secundar). */
+export type Page = { id: PageId; href: string; label: string; Icon: Icon; role: Role; about: string; why?: string };
 
 export const ORG_PAGES: Page[] = [
   {
@@ -15,6 +16,7 @@ export const ORG_PAGES: Page[] = [
     Icon: LayoutDashboard,
     role: "festival",
     about: "Tot festivalul pe scurt: alertele active, zona cea mai aglomerată, coada cea mai lungă și densitatea din ultima jumătate de oră.",
+    why: "Tot festivalul pe un ecran: ce e periculos, unde se stă la coadă, ce merge bine.",
   },
   {
     id: "alerte",
@@ -23,6 +25,7 @@ export const ORG_PAGES: Page[] = [
     Icon: Bell,
     role: "festival",
     about: "Ce a semnalat sistemul azi: căderi, intrări în zone interzise, densitate periculoasă. Deschide o alertă ca s-o marchezi: Văzut, Echipă trimisă, Rezolvat sau Alarmă falsă.",
+    why: "Fiecare alertă are un responsabil și o oră de rezolvare: dovada că ați reacționat.",
   },
   {
     id: "multime",
@@ -31,6 +34,7 @@ export const ORG_PAGES: Page[] = [
     Icon: Users,
     role: "festival",
     about: "Densitatea din fiecare zonă urmărită, în oameni pe m², cu pragurile 4 (aglomerat) și 6 (foarte aglomerat). Cifrele sunt minime: în mulțime unii oameni nu se văd.",
+    why: "Densitatea pe m², comparată cu pragurile de siguranță, înainte să devină periculos.",
   },
   {
     id: "toalete",
@@ -39,6 +43,7 @@ export const ORG_PAGES: Page[] = [
     Icon: Toilet,
     role: "festival",
     about: "Câți oameni sunt la fiecare coadă, cât se așteaptă și cât de repede avansează coada.",
+    why: "Trimiteți personal unde crește coada. Fanii văd unde se așteaptă mai puțin.",
   },
   {
     id: "standuri",
@@ -63,6 +68,7 @@ export const ORG_PAGES: Page[] = [
     Icon: Video,
     role: "festival",
     about: "Imaginea fiecărei camere, cu oamenii detectați și zonele desenate de sistem. „Blur” ascunde fețele oamenilor reali pe toate ecranele.",
+    why: "Camerele pe care le aveți deja. Fără hardware nou, fără recunoaștere facială.",
   },
 ];
 export const HELP: Page = {

@@ -128,7 +128,9 @@
   background: #fff; border-bottom: 1px solid var(--o-line);
   display: flex; align-items: center; padding: 0 24px; gap: 16px; min-width: 0;
 }
+.org .tb-head { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; }
 .org .tb-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 16px; white-space: nowrap; }
+.org .tb-why { padding-left: 26px; font-size: 12.5px; line-height: 1.4; color: var(--o-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .org .tb-title svg { color: var(--o-text-2); }
 .org .tb-title .pop { font-weight: 400; font-size: 13px; }
 .org .ib.tb-menu { display: none; }
@@ -540,7 +542,7 @@
 }
 @media (max-width: 639px) {
   .org .cams { grid-template-columns: minmax(0, 1fr); }
-  .org .topbar .roles, .org .topbar .pbtn { display: none; }
+  .org .topbar .roles, .org .topbar .pbtn, .org .tb-why { display: none; }
   .org .banner { flex-wrap: wrap; }
   .org .banner .acts { width: 100%; padding-left: 64px; }
   .org .cam-tools .note-priv { order: 3; width: 100%; }
