@@ -603,3 +603,68 @@ Un scenariu care lipsește din `index.json` nu a fost încă evaluat (pe pagină
 | `restricted_backstage` | 4 intrări (K1, K4, K5, K6); K2, K3 nu intră; cel mult 3 în zonă | alertele `safety`, potrivite cu omul din adevăr după chenar |
 | `fall_yes_plaza` / `fall_no_plaza` | 3 căderi a câte 12 s / 9 oameni în posturi joase, zero alerte | alertele de cădere |
 | `crowd_surge` | densitatea pe cadru (`count_per_frame.csv`), valul între 6 și 11 s | densitatea pe jumătăți, alerta „val în mulțime” |
+
+### 8.4 Funcțiile noi din 13 dec: ce trimite engine-ul (aditiv; implicit oprite, se pornesc din `params`)
+
+`features[].id` din JSON-urile de mai sus: `abandon` (renunțare la coadă), `fall` (cădere), `surge` (val în
+mulțime), `density_halves` (densitate pe jumătăți). Camerele noi `cam_fall_no` și `cam_surge` au `demo: false`
+și nu sunt în setul live; nici `cam_fall` nu rulează live acum.
+
+**Renunțarea la coadă** (`toilets`, `count_abandon: true`; pornită pe `cam_queue_few` și `cam_queue_many`).
+Metrica `toilets` a zonei primește trei câmpuri (`null` când funcția e oprită):
+
+```json
+{ "abandoned_total": 1, "abandon_rate": 0.33,
+  "last_abandon": { "track_id": 23, "t": 17.0, "waited_s": 14.8 } }
+```
+
+`abandon_rate` = renunțări / (renunțări + plecări). La fiecare renunțare pleacă și un eveniment separat, sub alt
+modul, ca paginile care parcurg evenimentele `toilets` să nu-l ia drept stare a cozii:
+
+```json
+{ "type": "metric", "module": "queue_events", "camera_id": "cam_queue_many", "zone_id": "Q1",
+  "data": { "kind": "abandon", "track_id": 23, "t": 17.0, "waited_s": 14.8, "abandoned_total": 1, "abandon_rate": 0.33 } }
+```
+
+**Căderea** (`safety`, `fall_detect: true`; pornită în `config/zones/cam_fall.json`, deci pe `cam_fall` și
+`cam_fall_no`). Alertă `type: "alert"`, `module: "safety"`, `zone_id` = zona în care e omul (sau `null`):
+
+```json
+{ "kind": "fall", "event": "entry", "track_id": 2, "duration_s": 3.0, "threshold_s": 3.0,
+  "confidence": 0.86, "torso_deg": 9, "assisted": false, "severity": "critical",
+  "snapshot": "data:image/jpeg;base64,…", "blurred": false }
+```
+
+`event`: `entry` (o dată, cu captură), `update` (la 2 s și când se schimbă `assisted`), `exit` cu `ended: true`
+(omul nu mai e văzut la orizontală de 2 s). **`assisted: true`** = alt om stă la mai puțin de 1 m de el de cel
+puțin 2 s; atunci `severity` e `"warning"`, iar rândul din `GET /alerts` își schimbă gravitatea pe loc (aceeași
+alertă, nu una nouă). `track_id` e numărul omului căzut dat de modul, nu ID-ul din flux. Alerta e pe om: într-un
+clip rulat în buclă, fiecare buclă face alerte noi. Pe lângă alerte, la 0,5 s pleacă o metrică `safety` cu
+`zone_id: null`: `{ "kind": "fall", "down_now": 2, "alerted_now": 2, "assisted_now": 1, "falls_total": 3,
+"fall_seconds": 3.0 }` (paginile care parcurg metricile `safety` pe zone o pot sări după `kind`).
+
+**Valul în mulțime** (`crowd`, `surge_detect: true`; camera `cam_surge`, zonele `front_half` și `back_half`).
+Metrica `crowd` a zonei primește, doar pe camerele cu funcția pornită:
+
+```json
+{ "motion": { "speed": 0.21, "coherence": 0.59, "direction_deg": 37, "direction": "față-dreapta" },
+  "surge": true, "surge_speed": 0.16, "surges_total": 1 }
+```
+
+`speed` = viteza comună a zonei (m/s pe sol, aproximativ), `coherence` 0–1, `direction_deg`: 0 = spre dreapta,
+90 = dinspre cameră; `direction` = numele direcției (pe `cam_surge`: „față” = spre scenă, „spate” = spre cameră).
+`motion` e `null` până la al doilea cadru. Alerta (`type: "alert"`, `module: "crowd"`, `zone_id` = zona):
+
+```json
+{ "kind": "surge", "event": "entry", "duration_s": 0.5, "speed": 0.2, "peak_speed": 0.2, "coherence": 0.52,
+  "direction_deg": 29, "direction": "față-dreapta", "threshold": 0.16, "confidence": 0.62,
+  "density": 4.34, "level": "yellow", "severity": "critical", "snapshot": "data:image/jpeg;base64,…", "blurred": false }
+```
+
+`event`: `entry`, `update` (la 2 s, cât valul ține), `exit` cu `ended: true`. În `GET /alerts`: `kind: "surge"`,
+`kind_label: "Val în mulțime"`, `severity: "critical"`, **o singură alertă deschisă pe zonă** (ca la zona
+interzisă: fiecare val nou doar o actualizează, `entries` crește; după „Rezolvat” / „Alarmă falsă”, valul următor
+face una nouă). `density` și `level` sunt „cel puțin”, ca în metrica zonei.
+
+`series` din `crowd_surge.json` are șase coloane: `time_s`, `truth_front`, `engine_front`, `truth_back`,
+`engine_back` (oameni/m²) și `motion_speed` (m/s, cea mai mare dintre cele două zone).

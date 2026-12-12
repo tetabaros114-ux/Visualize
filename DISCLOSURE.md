@@ -13,7 +13,7 @@ Se completează pe parcursul hackathonului.
 - (de completat)
 
 ## Modele preantrenate
-- yolo26s.pt, yolo26n.pt, yolo26n-pose.pt (Ultralytics, antrenate pe COCO)
+- yolo26s.pt, yolo26n.pt, yolo26n-pose.pt (Ultralytics, antrenate pe COCO); `yolo26n-pose.pt` e folosit din 13 dec la alerta de cădere
 - yolo26m.pt (Ultralytics, antrenat pe COCO, AGPL-3.0): descărcat pe 12 dec prin Ultralytics; folosit la numărarea oamenilor care așteaptă, pe filmarea brută (`cam_queue_real`)
 
 ## Seturi de date și clipuri folosite pentru test/calibrare
@@ -23,6 +23,7 @@ Se completează pe parcursul hackathonului.
 - CAVIAR, University of Edinburgh (CC BY-SA)
 - CAUCAFall, Mendeley Data (CC BY 4.0) – dacă e folosit
 - Roboflow Universe: fallen-person-uhif8 (CC BY 4.0) – dacă e folosit
+- `data/sintetic/fall_no_plaza` și `data/sintetic/crowd_surge`: tot clipuri sintetice 3D ale echipei, cu adevărul lor pe cadru. `fall_no_plaza` a fost convertit pe 13 dec din `.mkv` în `.mp4` fără recodare; `crowd_surge` a fost randat pe 13 dec (Blender 5.3.1, pe Mac) din fișierul `.blend` al echipei.
 - `data/sintetic/` (toilets_queue_few, toilets_queue_many, booth_busy, fall_yes_plaza, restricted_backstage): clipuri sintetice 3D, făcute de echipă înainte de eveniment, doar ca date de test, randate în Blender [Ștefan completează unealta]; conținut generat cu AI, marcat ca atare (Art. 9.2). Vin cu cifrele corecte pe cadru (`ground_truth_per_frame.json`, `events.csv`).
 - `data/coada/laziz_demo.mp4` (50 s tăiate din filmarea brută, fără sunet și fără metadate): filmare proprie, coadă reală la un local, cu acordul managerului și al clienților, filmată din spate. Din 12 dec oamenii apar implicit NEBLURAȚI în fluxul afișat; interfața are un comutator „Blur” (blur puternic pe capete + blur ușor pe tot cadrul). [Ștefan: verifică formularea. Textul de dinainte spunea „fețele nu sunt păstrate, oamenii sunt blurați în afișare”, ceea ce nu mai e adevărat cu blurul oprit implicit.]
 
@@ -49,6 +50,7 @@ Se completează pe parcursul hackathonului.
 - 12 dec: datele pentru platforma organizatorului au fost făcute cu Claude Code: istoricul pe minut (`engine/history.py`), ciclul de viață al alertelor (`engine/alerts.py`), starea sistemului (`engine/system.py`), endpoint-urile lor din `engine/server.py`, testele (`engine/tests/test_data.py`), `replayGet` / `replayPost` din `web/lib/replay.ts` și documentul `design/flo_v3/DATE_ENGINE.md`.
 - 12 dec: regula de zonă interzisă a fost făcută cu Claude Code: modulul `engine/modules/safety.py` (fără `fall`), evaluarea `engine/tools/eval_safety.py`, testele `engine/tests/test_safety.py`, alerta ținută pe zonă și cadrul de la intrare (`engine/alerts.py`, `GET /alerts/{id}/snapshot`), fluxul fără chenare (`/video/{id}?overlay=0`, `engine/pipeline.py`) și blocarea `/ops/camere` prin tunel (`web/proxy.ts`).
 - 12 dec: partea de engine a modului LIVE de pe site-ul public a fost făcută cu Claude Code: mesajele pe cadru de pe `/ws?frames=1` (`engine/bus.py`, `engine/pipeline.py`), regulile de tunel, CORS și limita de 10 schimbări de stare pe minut (`engine/server.py`), păstrarea istoricului peste repornire (`engine/history.py`), `scripts/public_live.sh` (tunelul Cloudflare și adresa din `/live.json`), `engine/tools/export_clips.py` (clipurile sursă recodate cu ffmpeg; cel de la Laziz e publicat cu blur) și testele `engine/tests/test_live.py`. Tunelul e făcut cu `cloudflared` (Cloudflare, Apache-2.0).
+- 13 dec, peste noapte (la cererea lui Ștefan; Claude Code a lucrat singur, pe Mac): evaluarea tuturor scenariilor cu „adevăr” pentru pagina „Cazuri de utilizare” (`engine/tools/eval_all.py`, `data/evals/*.json`, video-urile adnotate din `web/public/cazuri/`), renunțarea la coadă (`engine/modules/toilets.py`), alerta de cădere din pose, cu „asistat” (`engine/modules/safety.py`, `PoseEstimator` în `engine/detector.py`), valul în mulțime din flux optic și densitatea pe jumătăți (`engine/modules/crowd.py`, `tile_roi` în `engine/detector.py`), camerele `cam_fall_no` și `cam_surge` cu zonele lor, testele `engine/tests/test_cases.py` și secțiunea 8 din `design/flo_v3/DATE_ENGINE.md` au fost generate cu Claude Code. Pragurile (3 s la cădere, 5 s la renunțare, viteza de la care e „val”) au fost cerute de Ștefan sau calibrate de Claude Code pe clipurile sintetice; cifrele din `data/evals/` sunt măsurate de engine față de adevărul clipurilor, nu scrise de mână.
 - (de completat pe parcurs)
 
 ## Filmări cu oameni

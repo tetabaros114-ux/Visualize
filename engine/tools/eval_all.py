@@ -340,8 +340,8 @@ class Toilets(Case):
         if feature_on:
             if self.t_quit:
                 accuracy.append({"label": "renunțări", "engine": len(ab_pairs), "truth": len(self.t_quit)})
-                outputs.insert(2, {"label": "renunță", "value": len(self.e_abandon)})
-                outputs.insert(3, {"label": "rata de renunțare", "value": round(100 * last["abandon_rate"]) if last.get("abandon_rate") is not None else None, "unit": "%"})
+                outputs.insert(2, {"label": "renunță", "value": len(self.e_abandon)})   # cel mult 4 cifre în `outputs`
+                engine["abandon_rate_pct"] = round(100 * last["abandon_rate"]) if last.get("abandon_rate") is not None else None
             accuracy.append({"label": "renunțări false", "value": len(ab_extra)})
         series = [[sec_of(f), self.count[f], self.shown[f], self.yolo[f]] for f in frames[::6]]
         return {"truth": truth, "engine": engine, "diff": diff, "outputs": outputs, "accuracy": accuracy,
