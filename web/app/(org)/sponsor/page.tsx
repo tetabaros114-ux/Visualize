@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { Download, FileText, Footprints, Info as InfoIcon, Timer, TrendingUp } from "@/components/icons";
 import IntervalChart from "@/components/IntervalChart";
@@ -7,8 +8,10 @@ import { ConnNote, Kpi } from "@/components/org/cards";
 import Odo from "@/components/org/Odo";
 import { Seg } from "@/components/org/bits";
 import { EmptyState, Skeleton } from "@/components/ui";
+import { BOOTH_COST_KEY, costPerVisitor, formatDwell, formatEuro, hhmm, num, parseEuro, peak, pct } from "@/lib/booth";
 import { eventsOf, isFresh, useCameras, useEngine, useNow, type BoothBucket, type BoothData } from "@/lib/engine";
 import { anim } from "@/lib/org";
+import { usePref } from "@/lib/prefs";
 
 /* Standuri: raportul pe care festivalul îl dă sponsorului (specificația 7.1), în cadrul comun și cu
    piesele designului v3 al lui Flo (cardurile cu cifre, graficul cu bare cu capac, butoanele). Elementul
@@ -24,35 +27,6 @@ const STAGES: { key: Stage; label: string; chart: string; info: string }[] = [
 ];
 
 const PERIODS = ["Azi", "Ieri", "Tot festivalul"] as const;
-
-const pct = (x: number | null | undefined) => (x == null ? "–" : `${Math.round(x * 100)}%`);
-const num = (n: number) => n.toLocaleString("ro-RO");
-const hhmm = (s: number) => new Date(s * 1000).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit" });
-
-function formatDwell(s: number | null): { value: string; unit: string } {
-  if (s == null) return { value: "–", unit: "" };
-  if (s < 60) return { value: String(Math.round(s)), unit: "s" };
-  const m = Math.floor(s / 60);
-  const r = Math.round(s % 60);
-  return { value: r ? `${m}:${String(r).padStart(2, "0")}` : String(m), unit: "min" };
-}
-
-/** Vârful de trafic: intervalul de 15 minute cu cei mai mulți trecători; cât timp nu există încă două
- *  intervale cu trecători, minutul cu cei mai mulți. */
-function peak(d: BoothData): { value: string; note: string } {
-  const best = (bs: BoothBucket[]) => bs.reduce((a, b) => (b.passersby > a.passersby ? b : a));
-  const h15 = (d.history ?? []).filter((b) => b.passersby > 0);
-  if (h15.length >= 2) {
-    const b = best(h15);
-    return { value: `${hhmm(b.start)}–${hhmm(b.start + d.interval_s)}`, note: `${num(b.passersby)} trecători în 15 minute` };
-  }
-  const h1 = (d.history_1m ?? []).filter((b) => b.passersby > 0);
-  if (h1.length) {
-    const b = best(h1);
-    return { value: hhmm(b.start), note: `minutul cu cei mai mulți trecători (${num(b.passersby)})` };
-  }
-  return { value: "–", note: "încă nu avem destule date" };
-}
 
 function exportCsv(name: string, d: BoothData) {
   const rows = [
@@ -196,6 +170,67 @@ function Funnel({ d, stage, setStage }: { d: BoothData; stage: Stage; setStage: 
   );
 }
 
+/* ---------------- costul standului ---------------- */
+
+/** „Cât a costat standul?”: opțional. Cu suma scrisă, costul pe vizitator oprit și pe vizitator intrat,
+ *  din cifrele reale ale standului; gol = doar câmpul. Suma stă în acest browser (o ia și raportul). */
+function CostCard({ d, i }: { d: BoothData; i: number }) {
+  const [text, setText] = usePref(BOOTH_COST_KEY, "");
+  const [touched, setTouched] = useState(false);
+  const cost = parseEuro(text);
+  const invalid = text.trim() !== "" && cost == null;
+  const per = costPerVisitor(cost, d);
+  return (
+    <section aria-label="Costul standului" className="card flex flex-wrap items-start gap-x-12 gap-y-6 p-6" {...anim(i)}>
+      <div className="flex w-full flex-col gap-2 sm:w-60">
+        <label htmlFor="cost-stand" className="text-[13.5px] font-medium">
+          Cât a costat standul? (€)
+        </label>
+        <div className="relative">
+          <input
+            id="cost-stand"
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Opțional"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onBlur={() => setTouched(true)}
+            aria-invalid={touched && invalid}
+            aria-describedby="cost-ajutor"
+            className={`h-10 w-full rounded-lg border bg-white pl-4 pr-10 text-14 tabular-nums text-graphite outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-o-text-3 focus:border-electric focus:shadow-[0_0_0_3px_rgba(14,132,242,0.15)] ${
+              touched && invalid ? "border-critical-ink" : "border-o-line-2"
+            }`}
+          />
+          <span aria-hidden className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-14 text-o-text-3">
+            €
+          </span>
+        </div>
+        <p id="cost-ajutor" className={`text-12 ${touched && invalid ? "text-critical-ink" : "text-o-text-3"}`}>
+          {touched && invalid ? "Scrie doar suma, în cifre." : "Rămâne doar în acest browser."}
+        </p>
+      </div>
+      {per && per.stopped != null && (
+        <CostFact label="Cost pe vizitator oprit" value={per.stopped} foot={`${num(d.stopped)} vizitatori opriți de la ${hhmm(d.since)}`} />
+      )}
+      {per && per.entered != null && (
+        <CostFact label="Cost pe vizitator intrat" value={per.entered} foot={`${num(d.entered)} vizitatori intrați de la ${hhmm(d.since)}`} />
+      )}
+    </section>
+  );
+}
+
+function CostFact({ label, value, foot }: { label: string; value: number; foot: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2" aria-live="polite">
+      <p className="flex h-[19px] items-center text-[13.5px] font-medium text-o-text-2">{label}</p>
+      <p className="flex h-10 items-center text-[30px] leading-none font-semibold tracking-[-0.02em] tabular-nums">{formatEuro(value)}</p>
+      <p className="text-12 text-o-text-2">{foot}</p>
+    </div>
+  );
+}
+
 /* ---------------- pagina ---------------- */
 
 const PERIOD_ITEMS = PERIODS.map((p, i) => ({ id: p, label: p, disabled: i > 0, title: i > 0 ? "La demo avem doar ziua de azi" : undefined }));
@@ -284,11 +319,11 @@ export default function SponsorPage() {
               </button>
             ))}
           <button type="button" className="btn" onClick={() => exportCsv(name, d)}>
-            <FileText size={16} strokeWidth={1.75} /> Exportă CSV
+            <Download size={16} strokeWidth={1.75} /> Exportă CSV
           </button>
-          <button type="button" className="btn btn-p" onClick={() => window.print()}>
-            <Download size={16} strokeWidth={1.75} /> Descarcă raportul
-          </button>
+          <Link className="btn btn-p" href={`/sponsor/raport?cam=${encodeURIComponent(ev.camera_id)}`}>
+            <FileText size={16} strokeWidth={1.75} /> Raport pentru sponsor
+          </Link>
         </div>
       </div>
 
@@ -337,8 +372,11 @@ export default function SponsorPage() {
         />
       </section>
 
+      {/* costul standului (opțional): costul pe vizitator oprit și intrat */}
+      <CostCard d={d} i={5} />
+
       {/* graficul pe intervale */}
-      <section aria-labelledby="grafic" className="card cc" {...anim(5)}>
+      <section aria-labelledby="grafic" className="card cc" {...anim(6)}>
         <div className="hd" style={{ flexWrap: "wrap", height: "auto", rowGap: 8 }}>
           <h2 id="grafic" className="hd-t b">
             {st.chart} {gran === "1m" ? "pe minut" : "pe intervale de 15 minute"}
@@ -364,7 +402,7 @@ export default function SponsorPage() {
         )}
       </section>
 
-      <p className="max-w-3xl text-12 text-o-text-3" {...anim(6)}>
+      <p className="max-w-3xl text-12 text-o-text-3" {...anim(7)}>
         Oprire = cel puțin 4 secunde în fața standului, aproape pe loc. Intrare = cel puțin 2 secunde în stand. Oamenii sunt
         numărați anonim, fără fețe și fără imagini salvate. În grupuri strânse o parte dintre oameni nu se văd, deci cifrele
         sunt mai degrabă minime.
