@@ -38,3 +38,7 @@ class Module:
 
     def on_frame(self, ft: FrameTracks) -> None:
         raise NotImplementedError
+
+    def overlay(self) -> dict:
+        """Opțional, pentru desenul din flux: zone_id → {"label", "color" (BGR), "boxes", "points"}."""
+        return {}

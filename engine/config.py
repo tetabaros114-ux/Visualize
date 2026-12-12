@@ -22,6 +22,12 @@ CAMERA_DEFAULTS = {
     "blur_light_sigma": 0.0035,  # "heads": blurul ușor pe tot cadrul (fracție din lățime)
     "blur_head_frac": 0.30,      # "heads": capul = partea de sus a chenarului (fracție din înălțime)
     "blur_hold_s": 0.7,          # "heads": capul rămâne blurat atât după ce YOLO pierde omul
+    # mulțimi: detector pe bucăți, fără tracking. None = [2, 2] dacă singurul modul al camerei e `crowd`
+    "tiles": None,              # [coloane, rânduri]; false / [1, 1] = fără bucăți
+    "tile_overlap": 0.2,        # cât se suprapun bucățile vecine (fracție din latura bucății)
+    "tile_full_frame": True,    # plus o trecere pe cadrul întreg (oamenii mari, tăiați de marginile bucăților)
+    "tile_min_width": 1280,     # sub lățimea asta cadrul nu se mai împarte („tiling pe cadre mari”)
+    "detect_every": 1,          # detectorul pe bucăți rulează o dată la atâtea cadre procesate (fluxul rămâne fluid)
     "stream_width": 1280,   # lățimea fluxului MJPEG
     "jpeg_quality": 75,
     "resize_to": None,      # [w, h]: cadrele se micșorează la rezoluția asta (ex. 4K → 1080p)

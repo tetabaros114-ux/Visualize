@@ -36,6 +36,7 @@ Se completează pe parcursul hackathonului.
 - 12 dec: zonele `exclude`, blurul pe capete (`blur_heads` în `engine/pipeline.py`) și pagina `/tools/blur` au fost generate cu Claude Code. Filmarea reală a fost prelucrată local (YOLO pe Mac). Claude Code a văzut din ea două foi de contact cu miniaturi (la alegerea segmentelor) și câteva cadre blurate (la verificarea blurului); restul lucrului a fost pe cifre (chenare, treceri, numărători).
 - 12 dec: comutatorul „Blur” (`GET/POST /blur`, `web/components/BlurToggle.tsx`) a fost generat cu Claude Code.
 - 12 dec: comparația cu numărătoarea de mână a lui Luca (`data/ground_truth.json`, `data/coada/*.csv`): cifrele de mână sunt ale lui Luca; rularea, tabelul și opțiunile noi din `eval_toilets` au fost făcute cu Claude Code.
+- 12 dec: modulul `crowd` (densitate), detectorul pe bucăți (`TiledPersonDetector`), calibrarea solului și suprafața zonei pentru `cam_crowd` (măsurate de Claude Code pe cadre din clipul public Shibuya Crossing, Wikimedia Commons, CC BY-SA 4.0), `engine/tools/eval_crowd.py`, ecranul `/ops` și densitatea din `/fan` au fost generate cu Claude Code. Zona `C1` e o propunere a lui Claude Code, de verificat de Ștefan.
 - (de completat pe parcurs)
 
 ## Filmări cu oameni

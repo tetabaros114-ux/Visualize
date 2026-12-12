@@ -65,6 +65,7 @@ export default function ZoneEditor() {
   const [pts, setPts] = useState<Pt[]>([]);
   const [dir, setDir] = useState<Dir>("up");
   const [area, setArea] = useState("");
+  const [hasGround, setHasGround] = useState(false); // fișierul are calibrarea solului (params.ground)
   const [selected, setSelected] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [imgErr, setImgErr] = useState<string | null>(null);
@@ -82,6 +83,7 @@ export default function ZoneEditor() {
         setZones(d.zones ?? []);
         setLines(d.lines ?? []);
         setSavedSize(d.frame_size ?? null);
+        setHasGround(Boolean(d.params?.ground));
       })
       .catch(() => setMsg({ text: "Engine-ul nu răspunde (pornește uvicorn pe portul 8000).", ok: false }));
   }, [camera]);
@@ -101,7 +103,7 @@ export default function ZoneEditor() {
     if (tool.kind !== "zone") return;
     if (points.length < 3) return setMsg({ text: "O zonă are nevoie de cel puțin 3 colțuri.", ok: false });
     const z: Zone = { id: nextZoneId(zones, tool.type), type: tool.type, polygon: points };
-    if (tool.type === "crowd") {
+    if (tool.type === "crowd" && !hasGround) {
       const a = parseFloat(area.replace(",", "."));
       if (!(a > 0)) return setMsg({ text: "Pentru crowd scrie întâi area_m2 (suprafața reală, în m²).", ok: false });
       z.area_m2 = a;
@@ -163,7 +165,13 @@ export default function ZoneEditor() {
       const d = await res.json();
       if (!res.ok) throw new Error(d.detail ?? res.statusText);
       setSavedSize(size);
-      setMsg({ text: `Salvat: ${d.path} (${d.zones} zone, ${d.lines} linii)`, ok: true });
+      const areas = Object.entries((d.areas_m2 ?? {}) as Record<string, number>);
+      if (areas.length) setZones((zs) => zs.map((z) => (d.areas_m2[z.id] != null ? { ...z, area_m2: d.areas_m2[z.id] } : z)));
+      setMsg({
+        text: `Salvat: ${d.path} (${d.zones} zone, ${d.lines} linii)` +
+          (areas.length ? ` · suprafață calculată: ${areas.map(([id, a]) => `${id} = ${a} m²`).join(", ")}` : ""),
+        ok: true,
+      });
     } catch (err) {
       setMsg({ text: `Nu s-a salvat: ${(err as Error).message}`, ok: false });
     }
@@ -250,13 +258,15 @@ export default function ZoneEditor() {
             </select>
           </label>
         )}
-        {tool.kind === "zone" && tool.type === "crowd" && (
+        {tool.kind === "zone" && tool.type === "crowd" && (hasGround ? (
+          <span className="text-polar/70">area_m2 se calculează la „Salvează”, din calibrarea solului a camerei</span>
+        ) : (
           <label className="flex items-center gap-2">
             area_m2
             <input value={area} onChange={(e) => setArea(e.target.value)} placeholder="ex. 10.5"
               className="w-24 rounded border border-current/30 bg-transparent px-2 py-1" />
           </label>
-        )}
+        ))}
         {msg && <span className={msg.ok ? "text-good" : "text-critical"}>{msg.text}</span>}
       </div>
 

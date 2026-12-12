@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/", label: "Camere" },
   { href: "/fan", label: "Fan" },
   { href: "/sponsor", label: "Sponsor" },
+  { href: "/ops", label: "Siguranță" },
 ];
 
 export function ConnectionBadge() {

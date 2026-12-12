@@ -33,6 +33,7 @@ from fastapi.responses import Response, StreamingResponse
 
 from .bus import bus
 from .config import CONFIG, load_cameras, resolve_source
+from .geometry import ground_area_m2
 from .pipeline import CameraPipeline, blur_frame, blur_heads, blur_people
 
 log = logging.getLogger("visualize")
@@ -301,6 +302,9 @@ def save_zones(camera_id: str, body: dict = Body(...)):
     if not (isinstance(fs, list) and len(fs) == 2 and all(isinstance(v, int) and v > 0 for v in fs)):
         raise HTTPException(422, "frame_size trebuie să fie [lățime, înălțime]")
     zones, lines, ids = [], [], set()
+    old = json.loads(path.read_text()) if path.exists() else {}
+    ground = (old.get("params") or {}).get("ground")  # calibrarea solului: area_m2 se calculează singură
+    areas = {}
     for z in body.get("zones", []):
         if z.get("type") not in ZONE_TYPES or not z.get("id") or z["id"] in ids:
             raise HTTPException(422, f"zonă invalidă: {z.get('id')} ({z.get('type')})")
@@ -311,6 +315,13 @@ def save_zones(camera_id: str, body: dict = Body(...)):
         out = {"id": str(z["id"]), "type": z["type"], "polygon": poly, **extra}  # păstrăm world_xy_m, note…
         if z.get("area_m2") is not None:
             out["area_m2"] = float(z["area_m2"])
+        if z["type"] == "crowd" and ground:
+            try:  # în pixelii fișierului (calibrarea e în frame_size-ul lui)
+                ofs = old.get("frame_size") or fs
+                scaled = [(p[0] * ofs[0] / fs[0], p[1] * ofs[1] / fs[1]) for p in poly]
+                out["area_m2"] = areas[out["id"]] = round(ground_area_m2(scaled, ground), 1)
+            except (ValueError, KeyError, TypeError, ZeroDivisionError) as e:
+                raise HTTPException(422, f"zona crowd {z['id']}: suprafața nu se poate calcula ({e})") from e
         if z["type"] == "crowd" and not out.get("area_m2"):
             raise HTTPException(422, f"zona crowd {z['id']} are nevoie de area_m2")
         ids.add(out["id"])
@@ -329,7 +340,7 @@ def save_zones(camera_id: str, body: dict = Body(...)):
         ids.add(out["id"])
         lines.append(out)
     # păstrăm ce nu ține de desen (params, calibration, source_zones…)
-    data = json.loads(path.read_text()) if path.exists() else {}
+    data = old
     data.update({"camera_id": camera_id, "frame_size": fs,
                  "module": data.get("module") or (cfg.get("modules") or [""])[0],
                  "zones": zones, "lines": lines})
@@ -339,4 +350,5 @@ def save_zones(camera_id: str, body: dict = Body(...)):
     for p in PIPELINES.values():  # camerele care rulează văd zonele noi imediat
         if (p.cfg.get("zones") or p.id) == camera_id:
             p.set_zones(data)
-    return {"ok": True, "path": str(path.relative_to(CONFIG.parent)), "zones": len(zones), "lines": len(lines)}
+    return {"ok": True, "path": str(path.relative_to(CONFIG.parent)), "zones": len(zones), "lines": len(lines),
+            "areas_m2": areas}

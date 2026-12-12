@@ -1,0 +1,60 @@
+{
+  "camera_id": "cam_crowd",
+  "frame_size": [
+    1920,
+    1080
+  ],
+  "module": "crowd",
+  "_doc": "Propunere (12 dec, Claude Code): zona C1 pe asfaltul dintre trecerea din fundal și cea din față, pe cadrul fix 20,8–30,6 s din shibuya_crossing.webm. Colțul din stânga-jos e tăiat ca să ocolească schela. De verificat în /tools/zones?camera=cam_crowd&t=26.",
+  "zones": [
+    {
+      "id": "C1",
+      "type": "crowd",
+      "polygon": [
+        [
+          60.0,
+          520.0
+        ],
+        [
+          1860.0,
+          520.0
+        ],
+        [
+          1860.0,
+          900.0
+        ],
+        [
+          500.0,
+          900.0
+        ],
+        [
+          500.0,
+          820.0
+        ],
+        [
+          60.0,
+          820.0
+        ]
+      ],
+      "area_m2": 174.7
+    }
+  ],
+  "lines": [],
+  "params": {
+    "density_yellow": 4.0,
+    "density_red": 6.0,
+    "smooth_s": 3.0,
+    "ground": {
+      "horizon_y": -800,
+      "px_per_m_slope": 0.10407,
+      "depth_m_px": 92097,
+      "_doc": "Calibrarea solului din dungile trecerilor de pietoni (45 cm dungă + 45 cm pauză = 0,9 m). Scara laterală pe rândul y = px_per_m_slope × (y − horizon_y) px/m; adâncimea Y = depth_m_px / (y − horizon_y) m. Cu ea, area_m2 a zonelor crowd se recalculează singură la „Salvează” în /tools/zones. Cum a fost măsurată: vezi CLAUDE.md, „cam_crowd”."
+    },
+    "_area_m2_sursa": "calculată din calibrarea `ground` (≈ 13 m lățime în fundal, 7,7 m în față, 15,6 m adâncime). Sigură în limita a ±20%: depinde mai ales de lățimea reală a dungilor (cu 50 cm în loc de 45 cm ar fi 216 m²); poziția orizontului (−650…−950) o schimbă cu doar ±1%.",
+    "foot_from_head": {
+      "horizon_y": -800,
+      "height_ratio": 0.175
+    },
+    "_foot_from_head_sursa": "camera filmează razant (~9° sub orizontală): picioarele celor din spate sunt acoperite. Înălțimea în pixeli a unui om = 0,175 × (y_picioare + 800), adică 1,68 m la scara laterală; verificat pe chenarele YOLO (percentila 85 a înălțimii = 1,6–1,8 m pe tot cadrul)."
+  }
+}

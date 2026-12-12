@@ -66,11 +66,18 @@ export type BoothData = {
 };
 
 export type CrowdData = {
+  /** oameni văzuți în zonă (media pe ~3 s); YOLO nu-i vede pe toți, deci e un minim */
   people: number;
-  area_m2: number;
-  density: number;
-  level: "green" | "yellow" | "red";
-  agitation?: number;
+  people_now?: number;
+  area_m2: number | null;
+  /** oameni/m²; null dacă zona nu are suprafață */
+  density: number | null;
+  level: "green" | "yellow" | "red" | null;
+  at_least?: boolean;
+  density_yellow?: number;
+  density_red?: number;
+  /** agitația nu e încă implementată în engine: null / false */
+  agitation?: number | null;
   agitated?: boolean;
 };
 

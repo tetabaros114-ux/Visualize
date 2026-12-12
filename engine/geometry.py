@@ -42,6 +42,29 @@ def _on_segment(a: Point, b: Point, p: Point) -> bool:
     return min(a[0], b[0]) <= p[0] <= max(a[0], b[0]) and min(a[1], b[1]) <= p[1] <= max(a[1], b[1])
 
 
+def ground_point_m(p: Point, ground: dict) -> Point:
+    """Punct din imagine → metri pe sol, pentru o cameră care filmează oblic, fără înclinare laterală
+    (orizontul e o dreaptă orizontală, la y = `horizon_y`, de regulă deasupra cadrului):
+        scara laterală pe rândul y:  s(y) = px_per_m_slope · (y − horizon_y)   [px pe metru]
+        X = x / s(y)        Y = depth_m_px / (y − horizon_y)                   [metri]
+    `ground` = {"horizon_y", "px_per_m_slope", "depth_m_px"}, în pixelii din `frame_size`."""
+    w = p[1] - float(ground["horizon_y"])
+    if w <= 0:
+        raise ValueError("punctul e deasupra orizontului: nu e pe sol")
+    return (p[0] / (float(ground["px_per_m_slope"]) * w), float(ground["depth_m_px"]) / w)
+
+
+def ground_area_m2(polygon: list[Point], ground: dict) -> float:
+    """Suprafața reală (m²) a unui poligon desenat pe sol în imagine. Transformarea e proiectivă
+    (dreptele rămân drepte), deci ajunge formula ariei pe colțurile duse în metri."""
+    pts = [ground_point_m(p, ground) for p in polygon]
+    a = 0.0
+    for i, (x1, y1) in enumerate(pts):
+        x2, y2 = pts[(i + 1) % len(pts)]
+        a += x1 * y2 - x2 * y1
+    return abs(a) / 2
+
+
 @dataclass
 class Zone:
     id: str

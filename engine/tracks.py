@@ -72,6 +72,8 @@ class FrameTracks:
     people_total: int = 0            # oameni confirmați de la începutul buclei
     stitched: int = 0                # câte track-uri rupte au fost lipite
     ignored: list[Person] = field(default_factory=list)  # văzuți acum în zone `exclude` (nu apar în people)
+    detections: list[Track] = field(default_factory=list)  # toate detecțiile cadrului, și cele fără ID (crowd)
+    detections_fresh: bool = True    # False = detectorul n-a rulat pe cadrul ăsta (`detect_every`), sunt cele vechi
 
 
 class TrackManager:

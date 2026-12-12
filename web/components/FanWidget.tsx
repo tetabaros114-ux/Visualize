@@ -1,5 +1,6 @@
 "use client";
 
+import LevelPill, { CROWD_LEVELS, NO_DATA, TONE_ICON, formatDensity, type Level } from "@/components/LevelPill";
 import {
   eventsOf,
   isFresh,
@@ -15,9 +16,6 @@ import {
 const WAIT_OK_MIN = 5;
 const WAIT_LONG_MIN = 10;
 
-type Tone = "good" | "warning" | "critical" | "info";
-type Level = { label: string; tone: Tone };
-
 function waitLevel(min: number | null): Level | null {
   if (min == null) return null;
   if (min <= WAIT_OK_MIN) return { label: "Rapid", tone: "good" };
@@ -25,39 +23,10 @@ function waitLevel(min: number | null): Level | null {
   return { label: "Lung", tone: "critical" };
 }
 
-const CROWD: Record<CrowdData["level"], Level> = {
-  green: { label: "Liber", tone: "good" },
-  yellow: { label: "Aglomerat", tone: "warning" },
-  red: { label: "Foarte aglomerat", tone: "critical" },
-};
-
-const NO_DATA: Level = { label: "Fără date recente", tone: "info" };
-
-/* Pe fundal deschis culoarea de stare e doar fundalul etichetei; textul și iconița sunt graphite. */
-const TONE_BG: Record<Tone, string> = { good: "bg-good", warning: "bg-warning", critical: "bg-critical", info: "bg-info" };
-const TONE_ICON: Record<Tone, string> = {
-  good: "M3 8.5l3 3 7-7",
-  warning: "M8 3v6M8 12.5v.5",
-  critical: "M4 4l8 8M12 4l-8 8",
-  info: "M3 8h10",
-};
-
 function formatWait(min: number | null) {
   if (min == null) return "–";
   if (min < 1) return "sub 1 min";
   return `~${Math.round(min)} min`;
-}
-
-/** Eticheta stării: fundal colorat + iconiță + cuvânt (culoarea nu apare niciodată singură). */
-function LevelPill({ level }: { level: Level }) {
-  return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold text-graphite ${TONE_BG[level.tone]}`}>
-      <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
-        <path d={TONE_ICON[level.tone]} />
-      </svg>
-      {level.label}
-    </span>
-  );
 }
 
 function KindIcon({ kind }: { kind?: string | null }) {
@@ -192,8 +161,15 @@ export default function FanWidget({ compact = false }: { compact?: boolean }) {
         ) : (
           crowds.map((c) => (
             <article key={`${c.camera_id}|${c.zone_id}`} className="flex items-center justify-between gap-3 rounded-[20px] bg-white p-4">
-              <h3 className="font-medium">{c.name}</h3>
-              <LevelPill level={c.fresh ? CROWD[c.data.level] : NO_DATA} />
+              <div className="min-w-0">
+                <h3 className="truncate font-medium">{c.name}</h3>
+                {c.fresh && c.data.density != null && (
+                  <p className="mt-0.5 text-sm text-muted">
+                    {`${c.data.at_least === false ? "" : "cel puțin "}${formatDensity(c.data.density)} oameni/m²`}
+                  </p>
+                )}
+              </div>
+              <LevelPill level={c.fresh && c.data.level ? CROWD_LEVELS[c.data.level] : NO_DATA} />
             </article>
           ))
         )}

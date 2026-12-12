@@ -288,6 +288,94 @@ def test_blur_heads_strong_on_head_light_elsewhere():
     assert abs(body - far) < 0.15 * far and far < 0.6 * img.std(), (body, far, img.std())
     assert out.shape == img.shape and out.dtype == np.uint8
 
+
+def test_ground_area_of_known_rectangle():
+    from engine.geometry import ground_area_m2
+    g = {"horizon_y": 0, "px_per_m_slope": 0.1, "depth_m_px": 1000}
+    # la sol: X între 0 și 5 m, adâncime între 5 și 10 m → 25 m² (în imagine e un trapez)
+    assert abs(ground_area_m2([(0, 100), (50, 100), (100, 200), (0, 200)], g) - 25.0) < 1e-6
+    try:
+        ground_area_m2([(0, -5), (50, 100), (100, 200)], g)   # un colț deasupra orizontului
+        raise AssertionError("trebuia ValueError")
+    except ValueError:
+        pass
+
+
+CROWD_ZS = ZoneSet.from_dict({"frame_size": [1920, 1080], "zones": [
+    {"id": "C1", "type": "crowd", "polygon": [[100, 100], [500, 100], [500, 500], [100, 500]], "area_m2": 2.0},
+    {"id": "X1", "type": "exclude", "polygon": [[400, 400], [500, 400], [500, 500], [400, 500]]}]})
+
+
+def _crowd_run(counts, params=None, dt=0.5, boxes=None):
+    """counts: câți oameni sunt în zonă la fiecare cadru. Întoarce (modulul, evenimentele)."""
+    from engine.modules.crowd import CrowdModule
+    events = []
+    mod = CrowdModule("c", CROWD_ZS, params or {}, lambda *a: events.append(a))
+    tm = TrackManager(CROWD_ZS)
+    t = 0.0
+    for n in counts:
+        ft = tm.update([], t, 0, FS)
+        ft.detections = boxes if boxes is not None else [Track(None, box(120 + 20 * i, 300), 0.5) for i in range(n)]
+        mod.on_frame(ft)
+        t += dt
+    return mod, events
+
+
+def test_crowd_density_levels_and_smoothing():
+    _, ev = _crowd_run([3] * 8)                    # 3 oameni / 2 m² = 1,5/m²
+    d = ev[-1][-1]
+    assert (d["people"], d["density"], d["level"], d["at_least"]) == (3, 1.5, "green", True), d
+    assert d["agitation"] is None and d["agitated"] is False
+    assert _crowd_run([9] * 8)[1][-1][-1]["level"] == "yellow"      # 4,5/m²
+    assert _crowd_run([13] * 8)[1][-1][-1]["level"] == "red"        # 6,5/m²
+    assert _crowd_run([9] * 8, {"density_yellow": 5.0})[1][-1][-1]["level"] == "green"  # praguri din params
+    # un vârf de un cadru nu schimbă nivelul: media pe 3 s (7 cadre la 0,5 s)
+    d = _crowd_run([3] * 8 + [13])[1][-1][-1]
+    assert d["level"] == "green" and d["people_now"] == 13 and 2.0 < d["density"] < 2.5, d
+
+
+def test_crowd_ignores_excluded_and_outside():
+    inside, excluded, outside = box(300, 300), box(450, 450), box(800, 300)
+    dets = [Track(None, b, 0.5) for b in (inside, excluded, outside)]
+    assert _crowd_run([0] * 3, boxes=dets)[1][-1][-1]["people"] == 1
+
+
+def test_crowd_foot_from_head():
+    # om din care se vede doar bustul: chenarul se termină deasupra zonei, picioarele reale sunt în ea
+    bust = [Track(None, (280, 20, 320, 80), 0.5)]
+    assert _crowd_run([0] * 3, boxes=bust)[1][-1][-1]["people"] == 0
+    p = {"foot_from_head": {"horizon_y": -800, "height_ratio": 0.175}}   # 0,175 × (y + 800) px înălțime
+    mod, ev = _crowd_run([0] * 3, p, boxes=bust)
+    assert ev[-1][-1]["people"] == 1
+    gx, gy = mod.ground_point((280, 20, 320, 80), 1080)
+    assert gx == 300 and abs(gy - (20 + 0.175 * (gy + 800))) < 1e-6      # cap + înălțimea la rândul picioarelor
+    assert mod.ground_point((280, 20, 320, 400), 1080)[1] == 400          # chenar întreg: rămâne josul lui
+
+
+def test_crowd_stale_detections_do_not_add_samples():
+    from engine.modules.crowd import CrowdModule
+    mod = CrowdModule("c", CROWD_ZS, {}, lambda *a: None)
+    tm = TrackManager(CROWD_ZS)
+    for i in range(6):
+        ft = tm.update([], i * 0.1, 0, FS)
+        ft.detections, ft.detections_fresh = [Track(None, box(300, 300), 0.5)], i % 3 == 0
+        mod.on_frame(ft)
+    assert len(mod.state["C1"]["samples"]) == 2
+
+
+def test_merge_tiled_detections():
+    from engine.detector import merge_tiled
+    whole = ((100, 100, 200, 400), 0.9, 0, False)
+    same_other_tile = ((102, 101, 199, 398), 0.6, 1, False)       # același om, din altă trecere
+    cut_inside = ((100, 100, 200, 250), 0.5, 2, True)             # jumătate de om, tăiat de marginea bucății
+    neighbour = ((150, 110, 250, 410), 0.8, 0, False)             # alt om, suprapus, din aceeași trecere
+    out = merge_tiled([whole, same_other_tile, cut_inside, neighbour])
+    assert sorted(b for b, _ in out) == [(100, 100, 200, 400), (150, 110, 250, 410)], out
+    # doi oameni tăiați de aceeași margine, văzuți pe jumătate din fiecare bucată → unul singur, chenarele unite
+    halves = merge_tiled([((500, 100, 560, 400), 0.7, 1, True), ((540, 100, 600, 400), 0.6, 2, True)])
+    assert halves == [((500, 100, 600, 400), 0.7)], halves
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

@@ -1,5 +1,5 @@
 {
-  "_doc": "Toate sursele din demo sunt clipuri rulate în buclă la viteză reală. fps: dacă e dat, înlocuiește fps-ul din fișier (clipurile Blender sunt animate la 24 fps, dar scrise ca 30 fps). start_s/end_s: bucla rulează între ele. zones: alt fișier de zone (config/zones/<zones>.json), dacă mai multe camere au același unghi. blur_on: starea comutatorului „Blur” la pornire (implicit false = fără blur; la filmarea reală avem acordul clienților și al managerului); comutatorul din interfață (POST /blur) pornește modul din blur_people. blur_people: \"boxes\" = blur doar pe chenarele detectate (scapă cine nu e detectat); \"full\" = tot cadrul cu un Gaussian puternic; \"heads\" (oameni reali, demo) = blur puternic pe capul fiecărui om detectat (partea de sus blur_head_frac din chenar, ținut blur_hold_s după ce YOLO pierde omul) + blur ușor pe tot cadrul (blur_light_sigma, fracție din lățime).",
+  "_doc": "Toate sursele din demo sunt clipuri rulate în buclă la viteză reală. fps: dacă e dat, înlocuiește fps-ul din fișier (clipurile Blender sunt animate la 24 fps, dar scrise ca 30 fps). start_s/end_s: bucla rulează între ele. zones: alt fișier de zone (config/zones/<zones>.json), dacă mai multe camere au același unghi. blur_on: starea comutatorului „Blur” la pornire (implicit false = fără blur; la filmarea reală avem acordul clienților și al managerului); comutatorul din interfață (POST /blur) pornește modul din blur_people. blur_people: \"boxes\" = blur doar pe chenarele detectate (scapă cine nu e detectat); \"full\" = tot cadrul cu un Gaussian puternic; \"heads\" (oameni reali, demo) = blur puternic pe capul fiecărui om detectat (partea de sus blur_head_frac din chenar, ținut blur_hold_s după ce YOLO pierde omul) + blur ușor pe tot cadrul (blur_light_sigma, fracție din lățime). tiles: [coloane, rânduri] = detector pe bucăți, fără tracking, pentru mulțimi (implicit 2×2 la camerele care au doar modulul crowd); detect_every: detectorul pe bucăți rulează o dată la atâtea cadre procesate.",
   "cameras": [
     {
       "id": "cam_queue_few",
@@ -121,12 +121,19 @@
         "crowd"
       ],
       "start_s": 25,
-      "end_s": 50,
+      "end_s": 30.6,
       "loop": true,
       "demo": true,
       "credit": "Basile Morin, Wikimedia Commons, CC BY-SA 4.0",
       "public_name": "Scena mare",
-      "public_kind": "crowd"
+      "public_kind": "crowd",
+      "model": "yolo26n.pt",
+      "tiles": [
+        3,
+        2
+      ],
+      "detect_every": 5,
+      "_doc": "Clipul e MONTAT din mai multe cadre: tăieturi la 12,5 / 30,7 / 36,2 / 39,1 / 45,8 / 49,4 / 52,0 / 54,4 s și o suprapunere la ~20 s. Zona e desenată pe cadrul fix 20,8–30,6 s, deci bucla se oprește la 30,6 s (start_s poate coborî până la 21). Detector pe bucăți 3×2 + cadrul întreg, cu modelul n (vede ~2× mai mulți oameni decât s cu 2×2 și e mai rapid: ~165 ms pe detecție), o dată la 5 cadre (2 pe secundă); fluxul rămâne la 10 cadre/s."
     },
     {
       "id": "cam_booth_test",

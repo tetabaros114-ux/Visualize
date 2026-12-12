@@ -13,7 +13,7 @@ import numpy as np
 
 from .bus import bus
 from .config import load_zones, resolve_source
-from .detector import PersonTracker, Track
+from .detector import PersonTracker, TiledPersonDetector, Track
 from .geometry import DIRECTIONS, ZoneSet
 from .modules import REGISTRY
 from .sources import VideoSource
@@ -128,11 +128,14 @@ def _label(out, text, org, scale, bg, fg=(0, 0, 0)):
 
 def draw(img: np.ndarray, ft: FrameTracks | None, detections: list[Track], zones: ZoneSet | None,
          blur=False, blur_sigma: float = 0.015, line_counts: dict | None = None,
-         blur_boxes=None, blur_light: float = 0.0035, blur_head_frac: float = 0.30) -> np.ndarray:
+         blur_boxes=None, blur_light: float = 0.0035, blur_head_frac: float = 0.30,
+         overlays: dict | None = None, count: int | None = None) -> np.ndarray:
     """Cadrul afișat: blur (False | True/"boxes" | "full" | "heads"), zonele cu numărul de oameni din
     ele, liniile cu direcția și trecerile, chenarele oamenilor (ID-ul lipit; gri = încă sub 1 s).
     "heads" = blur puternic pe capete (`blur_boxes`: chenarele de acum + cele pierdute de curând)
-    + blur ușor pe tot cadrul."""
+    + blur ușor pe tot cadrul. `overlays` (de la module, de ex. crowd): zone_id → eticheta și
+    culoarea zonei + oamenii numărați în ea (un punct pe cap). `count` = „oameni în cadru” la
+    camerele fără tracking."""
     if blur == "full":
         out = blur_frame(img, blur_sigma)
     elif blur == "heads":
@@ -146,15 +149,33 @@ def draw(img: np.ndarray, ft: FrameTracks | None, detections: list[Track], zones
     people = ft.people if ft else []
     if zones and (zones.zones or zones.lines):
         overlay = out.copy()
+        ov = overlays or {}
         for z in zones.zones:
             poly = np.array(z.polygon, dtype=np.int32)
-            cv2.fillPoly(overlay, [poly], ZONE_COLORS.get(z.type, (200, 200, 200)))
+            cv2.fillPoly(overlay, [poly], ov.get(z.id, {}).get("color") or ZONE_COLORS.get(z.type, (200, 200, 200)))
         out = cv2.addWeighted(overlay, 0.18, out, 0.82, 0)
         for z in zones.zones:
             poly = np.array(z.polygon, dtype=np.int32)
-            col = ZONE_COLORS.get(z.type, (200, 200, 200))
+            col = ov.get(z.id, {}).get("color") or ZONE_COLORS.get(z.type, (200, 200, 200))
             cv2.polylines(out, [poly], True, col, max(1, int(2 * scale)), cv2.LINE_AA)
             top = min(z.polygon, key=lambda q: q[1])
+            if z.id in ov:  # zonă cu desenul ei (crowd): un punct pe capul fiecărui om numărat + eticheta modulului
+                # fiecare om numărat: punct pe cap + o linie subțire până unde stă (în zonă); la camerele
+                # care filmează razant capul e mult deasupra picioarelor, deci punctul singur ar părea în afara zonei
+                r = max(3, int(4 * scale))
+                pins = out.copy()
+                marks = list(zip(ov[z.id].get("boxes", []), ov[z.id].get("points", [])))
+                for (x1, y1, x2, y2), g in marks:
+                    c = (int((x1 + x2) / 2), int(y1 + 0.08 * (y2 - y1)))
+                    cv2.line(pins, c, (int(g[0]), int(g[1])), col, max(1, int(scale)), cv2.LINE_AA)
+                    cv2.circle(pins, (int(g[0]), int(g[1])), max(2, int(2.5 * scale)), col, -1, cv2.LINE_AA)
+                out = cv2.addWeighted(pins, 0.55, out, 0.45, 0)
+                for (x1, y1, x2, y2), _g in marks:
+                    c = (int((x1 + x2) / 2), int(y1 + 0.08 * (y2 - y1)))
+                    cv2.circle(out, c, r + 1, (0, 0, 0), -1, cv2.LINE_AA)
+                    cv2.circle(out, c, r, col, -1, cv2.LINE_AA)
+                _label(out, ov[z.id]["label"], (top[0], top[1] + 22 * scale), scale, col)
+                continue
             if z.type == "exclude":  # oamenii de aici sunt ignorați de module (fără chenar)
                 n = sum(1 for p in (ft.ignored if ft else []) if p.hidden == z.id)
                 _label(out, f"{z.id}: {n} ignorati", (top[0], top[1] + 22 * scale), scale, col, (255, 255, 255))
@@ -180,7 +201,7 @@ def draw(img: np.ndarray, ft: FrameTracks | None, detections: list[Track], zones
             cv2.rectangle(out, (x1, y1), (x2, y2), col, max(1, int(2 * scale)), cv2.LINE_AA)
             cv2.circle(out, (int(p.foot[0]), int(p.foot[1])), max(2, int(3 * scale)), col, -1)
             _label(out, f"#{p.id}", (x1, y1), scale, col)
-    n_people = len(people)
+    n_people = len(people) if count is None else count
     cv2.rectangle(out, (0, 0), (int(330 * scale), int(44 * scale)), (0, 0, 0), -1)
     cv2.putText(out, f"oameni in cadru: {n_people}", (int(10 * scale), int(31 * scale)),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.85 * scale, (255, 255, 255), max(1, int(2 * scale)), cv2.LINE_AA)
@@ -194,7 +215,19 @@ class Processor:
         self.cfg = cfg
         self.id = cfg["id"]
         self._emit = emit or (lambda type_, module, zone_id, data: bus.publish(type_, module, self.id, zone_id, data))
-        self.tracker = PersonTracker(cfg["model"], cfg["imgsz"], cfg["conf"])
+        # mulțimi: detector pe bucăți, fără tracking (implicit 2×2 dacă singurul modul e `crowd`)
+        tiles = cfg.get("tiles")
+        mods = set(cfg.get("modules", [])) - {"debug"}
+        if tiles is None and mods == {"crowd"}:
+            tiles = [2, 2]
+        self.tiled = bool(tiles) and tuple(tiles) != (1, 1)
+        if self.tiled:
+            self.tracker = TiledPersonDetector(cfg["model"], cfg["imgsz"], cfg["conf"], tuple(tiles),
+                                               cfg["tile_overlap"], cfg["tile_full_frame"], cfg["tile_min_width"])
+        else:
+            self.tracker = PersonTracker(cfg["model"], cfg["imgsz"], cfg["conf"])
+        self._det_i = 0
+        self._last_det: list[Track] = []
         self._pending_zones = None
         self._full_reset = False
         self._head_hold: dict[int, tuple] = {}  # id ByteTrack → (chenar, când l-am văzut ultima dată)
@@ -263,10 +296,17 @@ class Processor:
             if self.gen is not None:
                 self.reset()
             self.gen = gen
-        detections = self.tracker(image, gen)
+            self._det_i = 0
+        # detectorul pe bucăți e scump: poate rula o dată la `detect_every` cadre (între ele, ultimele detecții)
+        fresh = not self.tiled or self._det_i % max(1, int(self.cfg.get("detect_every", 1))) == 0
+        self._det_i += 1
+        if fresh:
+            self._last_det = self.tracker(image, gen)
+        detections = self._last_det
         h, w = image.shape[:2]
         needs_image = any(m.needs_image for m in self.modules)
         ft = self.tracks.update(detections, t, wall, (w, h), image if needs_image else None, gen)
+        ft.detections, ft.detections_fresh = detections, fresh
         for _p, c in ft.crossings:
             if c.direction > 0:
                 self.line_counts[c.line_id] = self.line_counts.get(c.line_id, 0) + 1
@@ -281,8 +321,12 @@ class Processor:
             cfg = self.cfg
             mode = cfg["blur_people"] if self.blur_on else False
             boxes = self._blur_boxes(detections, t) if mode == "heads" else None
+            overlays = {}
+            for m in self.modules:
+                overlays.update(m.overlay())
             out = draw(image, ft, detections, ft.zones, mode, cfg["blur_sigma"], self.line_counts,
-                       boxes, cfg["blur_light_sigma"], cfg["blur_head_frac"])
+                       boxes, cfg["blur_light_sigma"], cfg["blur_head_frac"], overlays,
+                       len(detections) if self.tiled else None)
         return ft, out
 
 
@@ -371,7 +415,7 @@ class CameraPipeline:
             last_seq, last_t = f.seq, now
             t = f.pos_s if not self.source.is_live else f.wall
             ft, out = self.processor.process(f.image, t, f.wall, f.gen)
-            self.people = len(ft.people)
+            self.people = len(ft.detections) if self.processor.tiled else len(ft.people)
             self.proc_fps = 0.8 * self.proc_fps + 0.2 * (1.0 / dt) if dt < 5 else 0.0
             sw = cfg["stream_width"]
             if sw and out.shape[1] > sw:
