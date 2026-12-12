@@ -33,3 +33,10 @@ node_modules/
 
 # Sistem
 .DS_Store
+
+# Versiunea „replay” a site-ului: video-urile și cadrele înregistrate nu intră în git (se refac cu
+# engine/tools/record_replay.py); evenimentele (JSON, doar cifre) intră
+web/public/replay/video/
+web/public/replay/ops/
+web/out-replay/
+.replay-build/
