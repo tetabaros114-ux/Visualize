@@ -1,17 +1,18 @@
 import Link from "next/link";
 import { Fragment } from "react";
-import { ArrowRight, EyeOff, ShieldCheck, VideoOff } from "@/components/icons";
+import { ArrowRight, EyeOff, LayoutDashboard, ShieldCheck, Smartphone, Store, VideoOff } from "@/components/icons";
 import { Features } from "@/components/StartLive";
 import StartScreen from "@/components/StartScreen";
 import MetalSmiley from "@/components/MetalSmiley";
-import { CONTAINER } from "@/components/styles";
+import { ARROW, CARD_L, CONTAINER } from "@/components/styles";
 import "./start.css";
 
 /* Pagina de start, în stilul designului v3 al lui Flo (ca platforma): luminoasă, Electric Blue ca singur
    accent. Antetul e transparent, peste petele albastre în mișcare (doar aici, nu și în platformă), cu
    paginile pe mijloc. Două fețe metalice mari din brand ies de după marginile ecranului, în stânga și în
    dreapta. Sloganul (pe un singur rând) și butoanele stau împreună fix în centrul ecranului; dedesubt se vede începutul ecranului cu platforma, live, aplecat spre
-   tine, care se îndreaptă la scroll. Jos: cele 4 funcționalități, cu cifrele de acum. Fără etichete mici
+   tine, care se îndreaptă la scroll. Apoi cele trei experiențe (Festival, Fan, Sponsor), cu cine plătește și ce
+   câștigă fiecare; jos, cele 4 funcționalități, cu cifrele de acum. Fără etichete mici
    deasupra titlurilor și fără punct după titluri. Animațiile și distanțele: app/start.css. */
 
 const LINKS = [
@@ -25,6 +26,37 @@ const PRIVACY = [
   { Icon: EyeOff, text: "Fără recunoaștere facială" },
   { Icon: VideoOff, text: "Fără video salvat" },
   { Icon: ShieldCheck, text: "Doar cifre pe ecranele publice" },
+];
+
+/* Cele trei experiențe: cine le folosește, ce vede, cine plătește și ce câștigă (textele echipei). */
+const EXPERIENCES = [
+  {
+    Icon: LayoutDashboard,
+    role: "Festival",
+    text: "Alertele, mulțimea, cozile și camerele, pe un singur ecran.",
+    href: "/ops",
+    cta: "Deschide platforma",
+    pays: "Organizatorul plătește licența",
+    gains: "reacționează mai repede și vinde mai mult",
+  },
+  {
+    Icon: Smartphone,
+    role: "Fan",
+    text: "Cât se așteaptă la cozi și cât de aglomerat e, în aplicația festivalului.",
+    href: "/fan",
+    cta: "Vezi aplicația",
+    pays: "Gratuit pentru fani",
+    gains: "mai puțin timp la coadă",
+  },
+  {
+    Icon: Store,
+    role: "Sponsor",
+    text: "Câți trec pe lângă stand, câți se opresc, câți intră și cât stau.",
+    href: "/sponsor",
+    cta: "Vezi raportul",
+    pays: "Inclus în pachetul de sponsorizare",
+    gains: "cifre reale pentru stand",
+  },
 ];
 
 /* Sloganul, pe un singur rând; fiecare cuvânt apare pe rând (st-word). */
@@ -119,6 +151,43 @@ export default function StartPage() {
           <StartScreen />
         </div>
       </div>
+
+      {/* cine folosește VISUALIZE, cine plătește și ce câștigă fiecare */}
+      <section aria-labelledby="experiente" className={`${CONTAINER} flex flex-col gap-6 pb-16`}>
+        <h2 id="experiente" className="max-w-[640px] text-balance text-24 font-semibold tracking-[-0.02em] sm:text-32">
+          Cine plătește și ce câștigă
+        </h2>
+        <ul className="grid gap-4 md:grid-cols-3">
+          {EXPERIENCES.map(({ Icon, role, text, href, cta, pays, gains }) => (
+            <li key={role} className="flex">
+              <Link
+                href={href}
+                className={`group ${CARD_L} flex w-full flex-col p-6 transition-[border-color,box-shadow,transform] duration-300 ease-out hover:-translate-y-1 hover:border-o-line-2 hover:shadow-[0_24px_48px_-24px_rgba(29,29,31,0.25)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-electric`}
+              >
+                <div className="flex h-8 items-center gap-2">
+                  <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full border border-o-line bg-polar text-graphite">
+                    <Icon size={16} strokeWidth={1.75} />
+                  </span>
+                  <h3 className="text-14 font-semibold">{role}</h3>
+                </div>
+                <p className="mt-4 flex-1 text-14 text-o-text-2">{text}</p>
+                <p className="mt-6 flex min-h-16 items-center rounded-xl bg-o-tint px-4 py-3 text-[13px] leading-[1.5] text-o-text-2">
+                  <span>
+                    <b className="font-semibold text-graphite">{pays}</b>
+                    <span aria-hidden className="mx-2 text-o-text-3">
+                      ·
+                    </span>
+                    {gains}
+                  </span>
+                </p>
+                <span className="mt-6 inline-flex items-center gap-2 text-[13px] font-semibold text-electric">
+                  {cta} <ArrowRight size={16} className={ARROW} />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <div className={`${CONTAINER} flex flex-col gap-8 pb-16`}>
         <section aria-labelledby="functii" className="flex flex-col gap-6">
