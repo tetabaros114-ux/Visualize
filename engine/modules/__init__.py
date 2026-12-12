@@ -2,9 +2,11 @@
 Modulele încă neimplementate se ignoră cu un avertisment."""
 from .base import Module
 from .debug import DebugModule
+from .toilets import ToiletsModule
 
 REGISTRY: dict[str, type[Module]] = {
     "debug": DebugModule,
+    "toilets": ToiletsModule,
 }
 
 __all__ = ["Module", "REGISTRY"]

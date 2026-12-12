@@ -30,6 +30,7 @@ Se completează pe parcursul hackathonului.
 - 12 dec: engine-ul (`engine/config.py`, `sources.py`, `detector.py`, `bus.py`, `pipeline.py`, `server.py`) și pagina web (`web/app/page.tsx`, `web/lib/engine.ts`) au fost generate cu Claude Code.
 - 12 dec: pagina de desenat zone (`web/app/tools/zones/`) și endpoint-urile `/frame`, `/zones` din engine au fost generate cu Claude Code.
 - 12 dec: motorul complet (`engine/geometry.py`, `tracks.py`, `modules/base.py`, `modules/debug.py`, `Processor` din `pipeline.py`), `engine/tools/run_clip.py` și `engine/tests/test_core.py` au fost generate cu Claude Code.
+- 12 dec: modulul `engine/modules/toilets.py` și `engine/tools/eval_toilets.py` au fost generate cu Claude Code.
 - (de completat pe parcurs)
 
 ## Filmări cu oameni

@@ -85,6 +85,7 @@
   ],
   "params": {
     "default_served_per_min": 1.84,
-    "_default_served_per_min_sursa": "măsurat 12 dec: 64 de treceri spre stânga peste Q1_served2 în 3:08–37:54 (34,8 min), YOLO26s + ByteTrack la 10 fps; probabil subnumărat (ocluzie lângă linie)"
+    "_default_served_per_min_sursa": "măsurat 12 dec: 64 de treceri spre stânga peste Q1_served2 în 3:08–37:54 (34,8 min), YOLO26s + ByteTrack la 10 fps; probabil subnumărat (ocluzie lângă linie)",
+    "queue_shape": "cluster"
   }
 }

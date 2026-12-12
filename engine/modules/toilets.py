@@ -1,0 +1,264 @@
+"""Modulul `toilets`: oameni la coadă, plecări peste linia de servire, timp estimat.
+
+Pentru fiecare zonă `queue` cu linia ei `service_line` (linia cu `"zone": <id>`, sau singura linie
+de servire), emite (type "metric", module "toilets", zone_id = zona):
+
+    { "people": 14,                 # cifra afișată
+      "at_least": false,            # true = „cel puțin X” (coadă grămadă, YOLO subnumără)
+      "people_yolo": 8,             # oameni confirmați cu picioarele în zonă
+      "people_by_length": 14,       # estimarea după lungimea cozii (doar queue_shape "line")
+      "served_total": 3,            # plecări de la începutul buclei
+      "served_per_min": 1.9,        # ritmul folosit (implicit din params, apoi cel măsurat)
+      "rate_source": "default | blend | measured",
+      "est_wait_min": 7.4 }         # oameni / ritm, netezit
+
+**Plecare** (o singură dată pe om):
+  - trecere netă peste `service_line` în direcția ei: omul ajunge de partea de plecare (la > 12 px
+    de linie) și rămâne acolo `depart_confirm_s` (2 s) sau dispare acolo; dacă revine, nu se
+    numără. Contează dacă înainte a fost de partea de așteptare SAU a apărut prima dată la
+    < `disappear_px` de linie (în coada compactă, omul din față e văzut abia când e pe linie);
+    cine apare direct departe, de partea cealaltă (iese din cabină, trece prin spate), nu contează;
+  - sau (`count_disappear`) un om confirmat care dispare la < `disappear_px` de linie și se mișca
+    spre ea (cabina / ușa îl ascunde înainte să treacă de tot).
+
+**Oameni la coadă**, după `queue_shape`:
+  - "line": maximul dintre YOLO și estimarea după lungime: picioarele oamenilor din zonă proiectate
+    pe axa cozii (de la linia de servire spre capăt), cel mai îndepărtat / `spacing_m` (în metri,
+    dacă zona are `world_xy_m`), altfel proporțional cu `queue_capacity` (oameni în zona plină);
+  - "cluster": doar YOLO, afișat „cel puțin X” (oamenii stau grămadă și se acoperă).
+
+**Ritm:** plecări pe minut, cu ritmul implicit `default_served_per_min` ca „prior” de
+`prior_minutes` minute: la început e cel implicit, apoi trece treptat la cel măsurat.
+"""
+from collections import deque
+
+import cv2
+import numpy as np
+
+from .base import Module
+
+
+def _touch(a, b, margin: float = 0.0) -> bool:
+    """Chenarele a și b se ating / se suprapun."""
+    return a[0] - margin <= b[2] and b[0] - margin <= a[2] and a[1] - margin <= b[3] and b[1] - margin <= a[3]
+
+
+class _Queue:
+    """Starea unei cozi (o zonă queue + linia ei de servire)."""
+
+    def __init__(self, zone, line, raw_zone: dict | None, raw_line: dict | None):
+        self.zone_id, self.line_id = zone.id, line.id if line else None
+        self.raw_zone, self.raw_line = raw_zone or {}, raw_line or {}
+        self.departures: deque = deque()  # momentele plecărilor
+        self.served_total = 0
+        self.pending: dict[int, float] = {}  # om → când a ajuns de partea de plecare (așteaptă confirmarea)
+        self.first_d: dict[int, float] = {}  # om → distanța față de linie la prima apariție (+ = plecare)
+        self.min_d: dict[int, float] = {}    # om → cât de mult a fost de partea de așteptare
+        self.served_ids: set[int] = set()
+        self.people_ema: float | None = None
+        self.wait_ema: float | None = None
+        self.last_emit = -1e9
+        self.first_t: float | None = None
+        self.axis = None  # (H: px→axă, origine, versor, lungime, în_metri)
+
+
+class ToiletsModule(Module):
+    name = "toilets"
+    DEFAULTS = {
+        "queue_shape": "line",
+        "spacing_m": 0.6,
+        "packed_gap": None,          # None = 1,5 × spacing (în m, sau în px dacă zona n-are world_xy_m)
+        "queue_capacity": None,
+        "default_served_per_min": 2.0,
+        "prior_minutes": 2.0,
+        "rate_window_s": 300.0,
+        "depart_confirm_s": 2.0,
+        "count_disappear": None,     # None = da pentru "line", nu pentru "cluster"
+        "disappear_px": 60.0,        # la 1920 px lățime
+        "people_smooth_s": 2.0,
+        "wait_smooth_s": 5.0,
+        "every_s": 0.5,
+    }
+
+    def reset(self):
+        self.queues: dict[str, _Queue] = {}
+        raw = self.zones.raw or {}
+        raw_z = {z["id"]: z for z in raw.get("zones", [])}
+        raw_l = {ln["id"]: ln for ln in raw.get("lines", [])}
+        service = self.zones.lines_of_type("service_line")
+        for z in self.zones.by_type("queue"):
+            line = next((ln for ln in service if ln.zone == z.id), None)
+            if line is None and len(service) == 1:
+                line = service[0]
+            q = _Queue(z, line, raw_z.get(z.id), raw_l.get(line.id) if line else None)
+            self.queues[z.id] = q
+        self._axis_frame = None
+
+    # ---------------------------------------------------------------- geometrie
+    def _build_axis(self, q: _Queue, zone, line, frame_size):
+        """Axa cozii: din mijlocul liniei de servire spre centrul zonei. În metri dacă avem world_xy_m."""
+        world_z = q.raw_zone.get("world_xy_m")
+        poly_px = np.float32(zone.polygon)
+        if world_z and len(world_z) == len(poly_px) >= 4:
+            H, _ = cv2.findHomography(poly_px, np.float32(world_z))
+            pts = np.float32(world_z)
+            if q.raw_line.get("world_xy_m"):
+                origin = np.float32(q.raw_line["world_xy_m"]).mean(0)
+            else:
+                origin = self._to_axis_space(H, np.float32([line.a, line.b])).mean(0)
+            metric = True
+        else:
+            H = None
+            pts = poly_px
+            origin = np.float32([line.a, line.b]).mean(0)
+            metric = False
+        u = pts.mean(0) - origin
+        u = u / (np.linalg.norm(u) or 1.0)
+        length = float(max((pts - origin) @ u))
+        q.axis = (H, origin, u, length, metric)
+        self._axis_frame = frame_size
+
+    @staticmethod
+    def _to_axis_space(H, pts):
+        if H is None:
+            return np.float32(pts)
+        return cv2.perspectiveTransform(np.float32(pts).reshape(-1, 1, 2), H).reshape(-1, 2)
+
+    def _by_length(self, q: _Queue, people) -> int | None:
+        """Estimarea după lungime. Oamenii detectați se proiectează pe axa cozii (de la linia de
+        servire spre capăt). Dacă vecinii sunt aproape unul de altul (golul median ≤ `packed_gap`,
+        implicit 1,5 × spacing), coada e compactă: cei nevăzuți sunt ascunși, deci
+        n = cel mai îndepărtat / spacing (golurile și porțiunea de lângă linie se umplu). Altfel
+        coada e rară și golurile sunt reale: n = câți se văd."""
+        if q.axis is None:
+            return None
+        if not people:
+            return 0
+        H, origin, u, length, metric = q.axis
+        if metric:
+            spacing = float(self.params["spacing_m"])
+        else:
+            cap = self.params.get("queue_capacity")
+            if not cap:
+                return None
+            spacing = (length or 1.0) / float(cap)
+        packed_gap = float(self.params.get("packed_gap") or 1.5 * spacing)
+        feet = np.float32([p.foot for p in people]).reshape(-1, 2)
+        s = np.sort((self._to_axis_space(H, feet) - origin) @ u)
+        if len(s) < 2 or float(np.median(np.diff(s))) > packed_gap:
+            return len(s)
+        n = 1 + int(max(0.0, float(s[0])) / spacing)          # de la linie la primul om văzut
+        n += int(sum(max(1, round(g / spacing)) for g in np.diff(s)))  # golurile dintre vecini
+        if not metric:
+            n = min(n, int(self.params["queue_capacity"]))
+        return n
+
+    # ---------------------------------------------------------------- cadru
+    def on_frame(self, ft):
+        if not self.queues:
+            return
+        p = self.params
+        shape = p["queue_shape"]
+        count_disappear = p["count_disappear"] if p["count_disappear"] is not None else shape == "line"
+        px_scale = ft.frame_size[0] / 1920.0
+        lines = {ln.id: ln for ln in ft.zones.lines}
+        zones = {z.id: z for z in ft.zones.zones}
+
+        for q in self.queues.values():
+            if q.first_t is None or ft.t < q.first_t:
+                q.first_t = ft.t
+            line = lines.get(q.line_id)
+            zone = zones[q.zone_id]
+            if line is not None and (q.axis is None or self._axis_frame != ft.frame_size):
+                self._build_axis(q, zone, line, ft.frame_size)
+
+            # --- plecări (vezi docstring): după partea liniei pe care stă fiecare om
+            if line is not None:
+                self._departures(q, line, ft, px_scale, count_disappear)
+
+            # --- oameni la coadă
+            in_zone = [per for per in ft.people if q.zone_id in per.zones]
+            n_yolo = len(in_zone)
+            n_len = None
+            if shape == "line" and line is not None:
+                n_len = self._by_length(q, in_zone)
+            shown = max(n_yolo, n_len or 0)
+            a = 1.0 - np.exp(-ft.dt / p["people_smooth_s"]) if q.people_ema is not None else 1.0
+            q.people_ema = shown if q.people_ema is None else q.people_ema + a * (shown - q.people_ema)
+
+            # --- ritm și timp estimat
+            while q.departures and ft.t - q.departures[0] > p["rate_window_s"]:
+                q.departures.popleft()
+            observed_min = max(0.0, min(ft.t - q.first_t, p["rate_window_s"])) / 60.0
+            prior_min = float(p["prior_minutes"])
+            default = float(p["default_served_per_min"])
+            rate = (len(q.departures) + prior_min * default) / (observed_min + prior_min)
+            source = "default" if not q.departures else ("measured" if observed_min >= 2 * prior_min else "blend")
+            wait = q.people_ema / rate if rate > 0 else None
+            if wait is not None:
+                b = 1.0 - np.exp(-ft.dt / p["wait_smooth_s"]) if q.wait_ema is not None else 1.0
+                q.wait_ema = wait if q.wait_ema is None else q.wait_ema + b * (wait - q.wait_ema)
+
+            if ft.t - q.last_emit >= p["every_s"] or ft.t < q.last_emit:
+                q.last_emit = ft.t
+                self.emit("metric", q.zone_id, {
+                    "people": int(round(q.people_ema)),
+                    "at_least": shape == "cluster",
+                    "people_yolo": n_yolo,
+                    "people_by_length": n_len,
+                    "served_total": q.served_total,
+                    "served_per_min": round(rate, 2),
+                    "rate_source": source,
+                    "est_wait_min": None if q.wait_ema is None else round(q.wait_ema, 1),
+                })
+
+    def _departures(self, q: _Queue, line, ft, px_scale: float, count_disappear: bool):
+        p = self.params
+        band = 12.0 * px_scale
+        near = p["disappear_px"] * px_scale
+        side = line.in_side()
+        for per in ft.people:
+            if per.id in q.served_ids:
+                continue
+            d = line.signed_dist(per.foot) * side  # > 0 = partea de plecare
+            if per.id not in q.first_d:  # unde l-am văzut prima dată (din istoricul lui)
+                h = per.history[0] if per.history else (per.first_t, *per.foot)
+                q.first_d[per.id] = line.signed_dist((h[1], h[2])) * side
+            q.min_d[per.id] = min(q.min_d.get(per.id, d), d)
+            if d > band and -0.1 <= line.along(per.foot) <= 1.1:
+                # „a apărut lângă linie” nu se aplică celor care erau deja în cadru la pornirea buclei
+                appeared = per.first_t - q.first_t > 1.0 and q.first_d[per.id] <= near
+                eligible = q.min_d[per.id] < -band or appeared
+                if eligible and per.id not in q.pending:
+                    q.pending[per.id] = ft.t
+            elif d < -band:
+                q.pending.pop(per.id, None)  # a revenit de partea de așteptare: nu se numără
+        for pid, t0 in list(q.pending.items()):
+            if ft.t - t0 >= p["depart_confirm_s"]:
+                self._depart(q, pid, t0)
+        for per in ft.ended:
+            if per.id not in q.served_ids:
+                if per.id in q.pending:  # a dispărut de partea cealaltă
+                    self._depart(q, per.id, q.pending[per.id])
+                elif count_disappear and self._vanished_at_line(per, line, px_scale):
+                    self._depart(q, per.id, per.last_t)
+            for dct in (q.pending, q.first_d, q.min_d):
+                dct.pop(per.id, None)
+
+    def _depart(self, q: _Queue, pid: int, t: float):
+        q.pending.pop(pid, None)
+        q.served_ids.add(pid)
+        q.served_total += 1
+        q.departures.append(t)
+
+    def _vanished_at_line(self, per, line, px_scale) -> bool:
+        if not per.history:
+            return False
+        d = line.signed_dist(per.foot)
+        if abs(d) > self.params["disappear_px"] * px_scale or not -0.1 <= line.along(per.foot) <= 1.1:
+            return False
+        # se mișca spre partea de plecare (ultima secundă)
+        t_end = per.history[-1][0]
+        old = next((h for h in per.history if t_end - h[0] <= 1.0), per.history[0])
+        move = line.signed_dist(per.foot) - line.signed_dist((old[1], old[2]))
+        return move * line.in_side() >= 0

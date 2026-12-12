@@ -87,6 +87,31 @@ def test_zone_enter_exit_and_scaling():
     assert half.zones[0].polygon[1] == (250.0, 50.0)
 
 
+
+def _toilets_run(ys, x=300, dt=0.2, extra_frames=15):
+    from engine.modules.toilets import ToiletsModule
+    events = []
+    mod = ToiletsModule("t", ZS, {"queue_shape": "line"}, lambda *a: events.append(a))
+    tm = TrackManager(ZS)
+    t = 0.0
+    for y in ys:
+        mod.on_frame(tm.update([Track(1, box(x, y), 0.9)], t, 0, FS))
+        t += dt
+    for _ in range(extra_frames):  # omul dispare; trece timpul
+        mod.on_frame(tm.update([], t, 0, FS))
+        t += dt
+    return mod.queues["Q1"].served_total
+
+
+def test_toilets_departure_counted_once():
+    # stă la coadă (sub linie), trece în sus și rămâne acolo
+    assert _toilets_run([400, 390, 380, 370, 360, 350, 340, 320, 280, 260, 250, 240, 230, 220, 210, 200, 190]) == 1
+
+
+def test_toilets_cross_and_return_not_counted():
+    assert _toilets_run([400, 390, 380, 370, 360, 350, 320, 280, 270, 300, 330, 350, 360, 370, 380, 390]) == 0
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
