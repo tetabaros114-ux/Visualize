@@ -51,6 +51,24 @@ export function LiveBadge({ live, dark = false, label }: { live: boolean; dark?:
   );
 }
 
+/** LIVE în stilul platformei (bara de sus a lui Flo): pastilă Glacier deschis, text Electric Blue și un
+ *  inel care pulsează în jurul punctului. Fără date: gri, fără inel. */
+export function LivePill({ live, label }: { live: boolean; label?: string }) {
+  return (
+    <span
+      role="status"
+      className={`inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-12 font-semibold tracking-[0.04em] ${
+        live ? "bg-o-tint text-electric" : "bg-polar text-o-text-2"
+      }`}
+    >
+      <span aria-hidden className={`relative size-2 rounded-full ${live ? "bg-electric" : "bg-o-text-3"}`}>
+        {live && <span className="absolute -inset-1 rounded-full border-2 border-electric opacity-0 motion-safe:animate-[org-ping_1.8s_var(--o-ease)_infinite]" />}
+      </span>
+      {label ?? (live ? "LIVE" : "Fără date noi")}
+    </span>
+  );
+}
+
 /** Bloc gri care ține locul conținutului cât se încarcă. */
 export function Skeleton({ className = "", dark = false }: { className?: string; dark?: boolean }) {
   return <span aria-hidden className={`block rounded-lg motion-safe:animate-pulse ${dark ? "bg-white/[0.06]" : "bg-black/[0.06]"} ${className}`} />;

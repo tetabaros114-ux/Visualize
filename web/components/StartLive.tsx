@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight } from "@/components/icons";
+import { ArrowRight, Store, Toilet, Users, type Icon } from "@/components/icons";
 import { CROWD_LEVELS, NO_DATA } from "@/components/LevelPill";
-import { AnimatedNumber, ConnectionError, LiveBadge, Skeleton, StatusPill, TONE_DOT, type Tone } from "@/components/ui";
-import { ARROW, CARD_D, LABEL } from "@/components/styles";
+import { AnimatedNumber, ConnectionError, LivePill, Skeleton, StatusPill, TONE_DOT, type Tone } from "@/components/ui";
+import { ARROW, CARD_L, LABEL } from "@/components/styles";
 import { eventsOf, isFresh, useCameras, useEngine, useNow, type BoothData, type CrowdData, type ToiletsData } from "@/lib/engine";
 
-/* Pagina de start, partea vie: banda cu 3 cifre din engine și cele 3 experiențe, cu miniaturi care
-   folosesc aceleași date. Pe graphite. */
+/* Pagina de start, partea vie: banda cu 3 cifre din engine și cele 3 publicuri, cu miniaturi care
+   folosesc aceleași date. Luminoasă, cu piesele designului v3 al lui Flo (ca platforma). */
 
 type Phase = "loading" | "error" | "live";
 
@@ -54,68 +54,99 @@ const crowdLevel = (c: CrowdData | null) => (c?.level ? CROWD_LEVELS[c.level] : 
 
 /* ---------------- banda „Acum, din camere” ---------------- */
 
-function Stat({ label, children, caption, loading }: { label: string; children: React.ReactNode; caption?: React.ReactNode; loading: boolean }) {
+/** LIVE din antetul paginii de start: dacă primim date de la sistem. */
+export function EngineLive() {
+  const { connected } = useEngine();
+  return <LivePill live={connected} label={connected ? "LIVE" : "Se conectează"} />;
+}
+
+function Stat({ icon: I, label, children, caption, loading }: { icon: Icon; label: string; children: React.ReactNode; caption?: React.ReactNode; loading: boolean }) {
   return (
-    <div className="p-6 md:p-8">
-      <p className={`${LABEL} text-fg-2`}>{label}</p>
-      <div className="mt-4 min-h-16">{loading ? <Skeleton dark className="h-14 w-36" /> : children}</div>
-      <div className="mt-2 min-h-7 text-14 text-fg-2">{loading ? <Skeleton dark className="mt-1 h-4 w-48" /> : caption}</div>
+    <div className="flex flex-col gap-4 p-6">
+      <div className="flex h-8 items-center gap-2">
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full border border-o-line bg-polar text-graphite">
+          <I size={15} strokeWidth={2} />
+        </span>
+        <p className="truncate text-[13.5px] font-medium">{label}</p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <div className="min-h-12">{loading ? <Skeleton className="h-12 w-36" /> : children}</div>
+        <div className="min-h-5 text-[12.5px] text-o-text-2">{loading ? <Skeleton className="mt-1 h-4 w-48" /> : caption}</div>
+      </div>
     </div>
   );
 }
 
-function Big({ value, decimals = 0, unit }: { value: number; decimals?: number; unit?: string }) {
+function Big({ value, decimals = 0, unit, ge = false }: { value: number; decimals?: number; unit?: string; ge?: boolean }) {
   return (
-    <p className="flex items-baseline gap-2">
-      <AnimatedNumber value={value} decimals={decimals} className="text-56 font-semibold tracking-[-0.02em] md:text-64" />
-      {unit && <span className="text-20 text-fg-2">{unit}</span>}
+    <p className="flex items-baseline gap-2 whitespace-nowrap">
+      {ge && (
+        <span className="text-24 font-medium text-o-text-3" title="cel puțin">
+          ≥
+        </span>
+      )}
+      <AnimatedNumber value={value} decimals={decimals} className="text-48 leading-none font-semibold tracking-[-0.02em]" />
+      {unit && <span className="text-14 font-medium text-o-text-2">{unit}</span>}
     </p>
   );
 }
+
+const Dash = () => <p className="text-48 leading-none font-semibold text-o-text-3">–</p>;
 
 export function LiveBand() {
   const s = useSummary();
   const loading = s.phase === "loading";
   const level = crowdLevel(s.crowd);
   return (
-    <section aria-labelledby="acum" className={`${CARD_D} overflow-hidden`}>
-      <div className="flex items-center justify-between gap-4 border-b border-hair-d px-6 py-4 md:px-8">
-        <h2 id="acum" className={`${LABEL} text-fg-2`}>
+    <section aria-labelledby="acum" className={`${CARD_L} overflow-hidden`}>
+      <div className="flex items-center justify-between gap-4 border-b border-o-line px-6 py-4">
+        <h2 id="acum" className="text-14 font-semibold">
           Acum, din camere
         </h2>
-        <LiveBadge dark live={s.phase === "live"} label={s.phase === "live" ? "Live" : s.phase === "loading" ? "Se conectează" : "Fără conexiune"} />
+        <LivePill live={s.phase === "live"} label={s.phase === "live" ? "LIVE" : s.phase === "loading" ? "Se conectează" : "Fără conexiune"} />
       </div>
       {s.phase === "error" ? (
-        <div className="p-6 md:p-8">
-          <ConnectionError dark />
+        <div className="p-6">
+          <ConnectionError />
         </div>
       ) : (
-        <div className="grid divide-y divide-hair-d md:grid-cols-3 md:divide-x md:divide-y-0">
+        <div className="grid divide-y divide-o-line md:grid-cols-3 md:divide-x md:divide-y-0">
           <Stat
+            icon={Toilet}
             label="Oameni la coadă"
             loading={loading}
-            caption={s.queueCount ? `${s.queueAtLeast ? "Cel puțin, " : ""}la ${s.queueCount} ${s.queueCount === 1 ? "coadă" : "cozi"}: toalete și mâncare` : "Nicio coadă urmărită acum"}
+            caption={s.queueCount ? `la ${s.queueCount} ${s.queueCount === 1 ? "coadă" : "cozi"}: toalete și mâncare` : "Nicio coadă urmărită acum"}
           >
-            <Big value={s.queuePeople} unit={s.queuePeople === 1 ? "om" : "oameni"} />
+            <Big value={s.queuePeople} unit={s.queuePeople === 1 ? "om" : "oameni"} ge={s.queueAtLeast} />
           </Stat>
           <Stat
+            icon={Store}
             label="Trecători pe la stand"
             loading={loading}
             caption={s.booth ? `${num(s.booth.stopped)} s-au oprit · de la ${hhmm(s.booth.since)}` : "Standul nu trimite date"}
           >
-            {s.booth ? <Big value={s.booth.passersby} /> : <p className="text-56 font-semibold text-fg-3 md:text-64">–</p>}
+            {s.booth ? <Big value={s.booth.passersby} /> : <Dash />}
           </Stat>
           <Stat
+            icon={Users}
             label={`Aglomerație · ${s.crowdName}`}
             loading={loading}
             caption={
-              <span className="flex flex-wrap items-center gap-2">
-                <StatusPill tone={level.tone as Tone} label={level.label} size="sm" />
-                {s.crowd && <span>{s.crowd.at_least ? "cel puțin · " : ""}{num(Math.round(s.crowd.people))} oameni văzuți</span>}
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="inline-flex items-center gap-2 font-semibold text-graphite">
+                  <i aria-hidden className={`sq sm ${TONE_DOT[level.tone as Tone]}`} />
+                  {level.label}
+                </span>
+                {s.crowd && (
+                  <>
+                    <span className="text-o-text-3">·</span>
+                    <span>{num(Math.round(s.crowd.people))} oameni văzuți</span>
+                  </>
+                )}
               </span>
             }
           >
-            {s.crowd?.density != null ? <Big value={s.crowd.density} decimals={2} unit="oameni/m²" /> : <p className="text-56 font-semibold text-fg-3 md:text-64">–</p>}
+            {s.crowd?.density != null ? <Big value={s.crowd.density} decimals={2} unit="oameni/m²" ge={s.crowd.at_least !== false} /> : <Dash />}
           </Stat>
         </div>
       )}
@@ -128,7 +159,7 @@ export function LiveBand() {
 function FanThumb({ s }: { s: Summary }) {
   const level = crowdLevel(s.crowd);
   return (
-    <div aria-hidden className="absolute left-1/2 top-6 h-[260px] w-[232px] -translate-x-1/2 rounded-t-[36px] border border-b-0 border-white/[0.14] bg-surface p-2">
+    <div aria-hidden className="absolute left-1/2 top-6 h-[260px] w-[232px] -translate-x-1/2 rounded-t-[36px] border border-b-0 border-black/20 bg-[#2a2a2e] p-2 text-polar shadow-[0_16px_32px_-12px_rgba(29,29,31,0.25)]">
       <div className="h-full rounded-t-[28px] bg-graphite px-3 pt-8">
         <div className="absolute left-1/2 top-4 h-4 w-16 -translate-x-1/2 rounded-full bg-black" />
         <div className="rounded-2xl border border-hair-d bg-surface p-3">
@@ -162,7 +193,7 @@ function FestivalThumb({ s }: { s: Summary }) {
   const dot = TONE_DOT[level.tone as Tone];
   const h = [38, 42, 40, 47, 52, 50, 58, 55, 62, 60, 66];
   return (
-    <div aria-hidden className="absolute inset-x-6 bottom-0 top-6 flex overflow-hidden rounded-t-xl bg-polar text-graphite">
+    <div aria-hidden className="absolute inset-x-6 bottom-0 top-6 flex overflow-hidden rounded-t-xl border border-b-0 border-o-line bg-polar text-graphite shadow-[0_16px_32px_-12px_rgba(29,29,31,0.18)]">
       <div className="flex w-9 flex-col items-center gap-2 border-r border-o-line bg-white pt-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/icon-color.svg" alt="" className="h-3.5 w-auto" />
@@ -215,12 +246,12 @@ function SponsorThumb({ s }: { s: Summary }) {
   const bars = (b?.history_1m ?? []).slice(-14).map((x) => x.stopped);
   const bmax = Math.max(1, ...bars);
   return (
-    <div aria-hidden className="absolute inset-x-6 bottom-0 top-6 rounded-t-xl bg-white p-4 text-graphite">
-      <span className={`${LABEL} text-muted`}>Pâlnia standului</span>
+    <div aria-hidden className="absolute inset-x-6 bottom-0 top-6 rounded-t-xl border border-b-0 border-o-line bg-white p-4 text-graphite shadow-[0_16px_32px_-12px_rgba(29,29,31,0.18)]">
+      <span className="text-12 font-semibold">Pâlnia standului</span>
       <div className="mt-3 flex flex-col gap-2">
         {rows.map(([l, v]) => (
           <div key={l} className="grid grid-cols-[64px_1fr_48px] items-center gap-2 text-12">
-            <span className="text-muted">{l}</span>
+            <span className="text-o-text-2">{l}</span>
             <span className="h-2 rounded-full bg-o-bar">
               <span className="block h-full rounded-full bg-electric" style={{ width: `${b ? Math.max(4, (v / max) * 100) : 0}%` }} />
             </span>
@@ -240,12 +271,13 @@ function SponsorThumb({ s }: { s: Summary }) {
   );
 }
 
+/* Aceleași nume ca în meniul platformei: Aplicația fanilor, Acasă (festivalul), Standuri. */
 const EXPERIENCES = [
   {
     href: "/fan",
     n: "01",
     who: "Fan",
-    title: "Experiența fanului",
+    title: "Aplicația fanilor",
     text: "Cât aștepți la cozi și cât de aglomerat e la scenă, direct în aplicația festivalului.",
     Thumb: FanThumb,
   },
@@ -253,15 +285,15 @@ const EXPERIENCES = [
     href: "/ops",
     n: "02",
     who: "Festival",
-    title: "Experiența festivalului",
-    text: "Densitatea mulțimii pe fiecare zonă și alertele de siguranță, pentru echipa de pe teren.",
+    title: "Platforma festivalului",
+    text: "Aglomerația pe fiecare zonă, cozile, camerele și alertele, pentru echipa de pe teren.",
     Thumb: FestivalThumb,
   },
   {
     href: "/sponsor",
     n: "03",
     who: "Sponsor",
-    title: "Experiența sponsorului",
+    title: "Raportul standului",
     text: "Câți au trecut pe lângă stand, câți s-au oprit, câți au intrat și cât au stat.",
     Thumb: SponsorThumb,
   },
@@ -270,23 +302,23 @@ const EXPERIENCES = [
 export function ExperienceCards() {
   const s = useSummary();
   return (
-    <ul className="grid gap-6 lg:grid-cols-3">
+    <ul className="grid gap-4 lg:grid-cols-3">
       {EXPERIENCES.map(({ href, n, who, title, text, Thumb }) => (
         <li key={href} className="flex">
           <Link
             href={href}
-            className={`group ${CARD_D} flex w-full flex-col p-2 transition-[border-color,transform] duration-200 ease-out hover:-translate-y-0.5 hover:border-white/[0.16] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-electric`}
+            className={`group ${CARD_L} flex w-full flex-col p-2 transition-[border-color,box-shadow,transform] duration-200 ease-out hover:-translate-y-0.5 hover:border-o-line-2 hover:shadow-[0_16px_32px_-16px_rgba(29,29,31,0.16)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-electric`}
           >
-            <div className="relative h-60 overflow-hidden rounded-xl bg-surface-2">
+            <div className="relative h-60 overflow-hidden rounded-xl bg-polar">
               <Thumb s={s} />
             </div>
-            <div className="flex flex-1 flex-col px-4 pb-4 pt-6 md:px-6 md:pb-6">
-              <p className={`${LABEL} text-fg-2`}>
+            <div className="flex flex-1 flex-col gap-2 p-4 md:p-6">
+              <p className={`${LABEL} text-o-text-3`}>
                 {n} · {who}
               </p>
-              <h3 className="mt-2 text-24 font-semibold text-polar">{title}</h3>
-              <p className="mt-2 text-16 text-fg-2">{text}</p>
-              <span className="mt-auto inline-flex items-center gap-2 pt-6 text-14 font-semibold text-polar">
+              <h3 className="text-20 font-semibold">{title}</h3>
+              <p className="text-14 text-o-text-2">{text}</p>
+              <span className="mt-auto inline-flex items-center gap-2 pt-4 text-[13px] font-semibold text-electric">
                 Deschide <ArrowRight size={16} className={ARROW} />
               </span>
             </div>
