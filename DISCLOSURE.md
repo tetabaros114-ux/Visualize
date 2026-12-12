@@ -41,4 +41,4 @@ Se completează pe parcursul hackathonului.
 ## Brand și fonturi
 - Logo-ul, iconul și paleta VISUALIZE: făcute de Flo (echipă), din kitul „Brand Identity Visualize”, copiate în `web/public/brand/`. [Flo completează dacă a folosit unelte AI pentru logo; dacă da, se marchează ca generat cu AI, Art. 9.2.]
 - Fontul Outfit (SIL Open Font License 1.1), în `web/app/fonts/outfit/` (licența în `OFL.txt`).
-- Culorile de stare (verde / galben / roșu) nu sunt încă în brand: valori standard, temporare.
+- Culorile de stare (Mint Green, Warm Yellow, Coral Red, gri): de la Flo. Variantele închise pentru text pe fundal deschis (`*-ink`) sunt calculate în cod pentru contrast ≥ 4,5:1.

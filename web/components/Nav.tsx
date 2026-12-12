@@ -15,11 +15,11 @@ export function ConnectionBadge() {
   return (
     <span
       role="status"
-      className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm ${
-        connected ? "bg-white text-graphite" : "bg-critical/10 text-critical"
+      className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium text-graphite ${
+        connected ? "bg-polar" : "bg-critical"
       }`}
     >
-      <span aria-hidden className={`size-2 rounded-full ${connected ? "bg-good" : "bg-critical"}`} />
+      <span aria-hidden className={`size-2 rounded-full ${connected ? "bg-good" : "bg-graphite"}`} />
       {connected ? "Sistem conectat" : "Fără conexiune, reîncercăm…"}
     </span>
   );

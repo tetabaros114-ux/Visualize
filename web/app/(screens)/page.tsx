@@ -67,7 +67,7 @@ export default function LivePage() {
           >
             Repornește clipul
           </button>
-          {cam?.error && <p className="text-sm text-critical">{cam.error}</p>}
+          {cam?.error && <p className="text-sm text-critical-ink">{cam.error}</p>}
           {cam?.credit && <p className="text-xs text-muted">{cam.credit}</p>}
         </aside>
       </section>

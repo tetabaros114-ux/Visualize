@@ -15,7 +15,8 @@ import {
 const WAIT_OK_MIN = 5;
 const WAIT_LONG_MIN = 10;
 
-type Level = { label: string; tone: "good" | "warning" | "critical" };
+type Tone = "good" | "warning" | "critical" | "info";
+type Level = { label: string; tone: Tone };
 
 function waitLevel(min: number | null): Level | null {
   if (min == null) return null;
@@ -30,7 +31,16 @@ const CROWD: Record<CrowdData["level"], Level> = {
   red: { label: "Foarte aglomerat", tone: "critical" },
 };
 
-const TONE_BG = { good: "bg-good", warning: "bg-warning", critical: "bg-critical" };
+const NO_DATA: Level = { label: "Fără date recente", tone: "info" };
+
+/* Pe fundal deschis culoarea de stare e doar fundalul etichetei; textul și iconița sunt graphite. */
+const TONE_BG: Record<Tone, string> = { good: "bg-good", warning: "bg-warning", critical: "bg-critical", info: "bg-info" };
+const TONE_ICON: Record<Tone, string> = {
+  good: "M3 8.5l3 3 7-7",
+  warning: "M8 3v6M8 12.5v.5",
+  critical: "M4 4l8 8M12 4l-8 8",
+  info: "M3 8h10",
+};
 
 function formatWait(min: number | null) {
   if (min == null) return "–";
@@ -38,16 +48,13 @@ function formatWait(min: number | null) {
   return `~${Math.round(min)} min`;
 }
 
-/** Iconul + eticheta stării (culoarea nu apare niciodată singură). */
+/** Eticheta stării: fundal colorat + iconiță + cuvânt (culoarea nu apare niciodată singură). */
 function LevelPill({ level }: { level: Level }) {
-  const icon = level.tone === "good" ? "M3 8.5l3 3 7-7" : level.tone === "warning" ? "M8 3v6M8 12.5v.5" : "M4 4l8 8M12 4l-8 8";
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-polar px-2.5 py-1 text-sm font-medium text-graphite">
-      <span className={`grid size-4 place-items-center rounded-full ${TONE_BG[level.tone]}`} aria-hidden>
-        <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke={level.tone === "warning" ? "#1d1d1f" : "#fff"} strokeWidth="2.4" strokeLinecap="round">
-          <path d={icon} />
-        </svg>
-      </span>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-semibold text-graphite ${TONE_BG[level.tone]}`}>
+      <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+        <path d={TONE_ICON[level.tone]} />
+      </svg>
       {level.label}
     </span>
   );
@@ -106,7 +113,10 @@ export default function FanWidget({ compact = false }: { compact?: boolean }) {
       </header>
 
       {!connected && !loading && (
-        <p role="status" className="rounded-2xl bg-warning/15 px-4 py-3 text-sm">
+        <p role="status" className="flex items-center gap-2 rounded-2xl bg-warning px-4 py-3 text-sm font-medium text-graphite">
+          <svg viewBox="0 0 16 16" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+            <path d={TONE_ICON.warning} />
+          </svg>
           Fără conexiune. Cifrele de mai jos pot fi vechi.
         </p>
       )}
@@ -126,9 +136,9 @@ export default function FanWidget({ compact = false }: { compact?: boolean }) {
             return (
               <article
                 key={`${q.camera_id}|${q.zone_id}`}
-                className={`rounded-[20px] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-2 transition-opacity ${
+                className={`rounded-[20px] bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-2 ${
                   best ? "ring-electric" : "ring-transparent"
-                } ${q.fresh ? "" : "opacity-50"}`}
+                }`}
               >
                 <div className="flex items-start gap-3">
                   <KindIcon kind={q.kind} />
@@ -143,14 +153,16 @@ export default function FanWidget({ compact = false }: { compact?: boolean }) {
                     </div>
                     <div className="mt-1 flex flex-wrap items-end justify-between gap-2">
                       <div>
-                        <div className="text-4xl font-semibold leading-none">{q.fresh ? formatWait(q.data.est_wait_min) : "–"}</div>
-                        <div className="mt-1.5 text-sm text-muted">
-                          {q.fresh
-                            ? `${q.data.at_least ? "cel puțin " : ""}${q.data.people} ${q.data.people === 1 ? "om" : "oameni"} la coadă`
-                            : "fără date recente"}
+                        <div className={`text-4xl font-semibold leading-none ${q.fresh ? "" : "text-info-ink"}`}>
+                          {q.fresh ? formatWait(q.data.est_wait_min) : "–"}
                         </div>
+                        {q.fresh && (
+                          <div className="mt-1.5 text-sm text-muted">
+                            {`${q.data.at_least ? "cel puțin " : ""}${q.data.people} ${q.data.people === 1 ? "om" : "oameni"} la coadă`}
+                          </div>
+                        )}
                       </div>
-                      {q.fresh && lvl && <LevelPill level={lvl} />}
+                      {q.fresh ? lvl && <LevelPill level={lvl} /> : <LevelPill level={NO_DATA} />}
                     </div>
                   </div>
                 </div>
@@ -168,12 +180,9 @@ export default function FanWidget({ compact = false }: { compact?: boolean }) {
           <p className="rounded-[20px] bg-white px-5 py-4 text-sm text-muted">Încă nu avem date de aglomerație.</p>
         ) : (
           crowds.map((c) => (
-            <article
-              key={`${c.camera_id}|${c.zone_id}`}
-              className={`flex items-center justify-between gap-3 rounded-[20px] bg-white p-4 ${c.fresh ? "" : "opacity-50"}`}
-            >
+            <article key={`${c.camera_id}|${c.zone_id}`} className="flex items-center justify-between gap-3 rounded-[20px] bg-white p-4">
               <h3 className="font-medium">{c.name}</h3>
-              {c.fresh ? <LevelPill level={CROWD[c.data.level]} /> : <span className="text-sm text-muted">fără date recente</span>}
+              <LevelPill level={c.fresh ? CROWD[c.data.level] : NO_DATA} />
             </article>
           ))
         )}

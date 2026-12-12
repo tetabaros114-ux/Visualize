@@ -1,8 +1,11 @@
 @import "tailwindcss";
 
 /* Tokenii VISUALIZE (brand Flo, 12 dec): paleta „Brand Identity Visualize”, font Outfit.
-   Culorile de stare nu sunt încă în brand: verde / galben / roșu standard, mereu cu text și
-   icon lângă (niciodată doar culoarea). */
+   Culorile de stare (Flo): lângă culoare stau mereu iconița și cuvântul.
+   - pe fundal închis (graphite) se folosesc direct, și ca text;
+   - pe fundal deschis doar ca fundal de etichetă, cu text graphite pe ele (contrast 5,2–11,6:1);
+   - text colorat pe fundal deschis: variantele *-ink (aceeași nuanță, mai închisă, ≥ 4,5:1 pe
+     polar și pe alb). */
 :root {
   --graphite: #1d1d1f;
   --polar: #f5f5f7;
@@ -10,9 +13,14 @@
   --arctic: #99e7fd;
   --glacier: #cbebf6;
 
-  --good: #0aac23;
-  --warning: #fbb315;
-  --critical: #dc3c3d;
+  --good: #39d5a2;      /* Mint Green: ok / liber / rapid */
+  --warning: #f5d46a;   /* Warm Yellow: atenție / aglomerat / moderat (și alertele de atenție) */
+  --critical: #ff6174;  /* Coral Red: critic / foarte aglomerat / lung */
+  --info: #8e8e93;      /* gri: info / cameră oprită */
+  --good-ink: #067f5d;     /* 4,59:1 pe polar */
+  --warning-ink: #876e0b;  /* 4,52:1 pe polar */
+  --critical-ink: #d0334e; /* 4,52:1 pe polar */
+  --info-ink: #707075;     /* 4,52:1 pe polar */
 
   --background: var(--polar);
   --foreground: var(--graphite);
@@ -32,6 +40,11 @@
   --color-good: var(--good);
   --color-warning: var(--warning);
   --color-critical: var(--critical);
+  --color-info: var(--info);
+  --color-good-ink: var(--good-ink);
+  --color-warning-ink: var(--warning-ink);
+  --color-critical-ink: var(--critical-ink);
+  --color-info-ink: var(--info-ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-axis: var(--axis);
