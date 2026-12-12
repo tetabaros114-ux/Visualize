@@ -23,4 +23,5 @@ cd web && npm install && npm run dev
 ```
 
 Engine: `GET /cameras`, `POST /cameras/{id}/restart`, `GET /video/{id}` (MJPEG), `GET /state`, `WS /ws`.
-Zonele: `engine/.venv/bin/python engine/tools/draw_zones.py <camera_id>`.
+Zonele: pagina http://localhost:3000/tools/zones?camera=<camera_id>&t=<secunda>.
+Test pe clip (fără ceas): `engine/.venv/bin/python -m engine.tools.run_clip cam_queue_many`. Teste: `engine/.venv/bin/python -m engine.tests.test_core`.

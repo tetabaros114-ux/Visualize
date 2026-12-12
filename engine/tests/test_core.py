@@ -1,0 +1,94 @@
+"""Teste mici pentru geometrie și track-uri (fără YOLO).
+Rulare: engine/.venv/bin/python -m engine.tests.test_core"""
+from engine.detector import Track
+from engine.geometry import ZoneSet, point_in_polygon
+from engine.tracks import TrackManager
+
+FS = (1920, 1080)
+ZS = ZoneSet.from_dict({"frame_size": [1920, 1080],
+                        "zones": [{"id": "Q1", "type": "queue", "polygon": [[100, 100], [500, 100], [500, 500], [100, 500]]}],
+                        "lines": [{"id": "L", "type": "service_line", "points": [[100, 300], [500, 300]], "in_direction": "up"}]})
+
+
+def box(x, y):
+    return (x - 20, y - 100, x + 20, y)
+
+
+def test_point_in_polygon():
+    poly = ZS.zones[0].polygon
+    assert point_in_polygon((200, 200), poly) and not point_in_polygon((600, 200), poly)
+
+
+def test_crossing_with_jitter_counts_once():
+    tm = TrackManager(ZS)
+    cr = []
+    for i, y in enumerate([400, 380, 360, 340, 320, 305, 298, 303, 296, 290, 270, 250, 230]):
+        ft = tm.update([Track(7, box(300, y), 0.9)], i * 0.2, 0, FS)
+        cr += [(c.line_id, c.direction) for _, c in ft.crossings]
+    assert cr == [("L", 1)], cr
+
+
+def test_crossing_before_confirmation_is_reported_later():
+    tm = TrackManager(ZS)
+    cr = []
+    for i, y in enumerate([330, 320, 280, 270, 260, 250, 240]):  # trece la 0,2 s, confirmat la 1,0 s
+        ft = tm.update([Track(3, box(300, y), 0.9)], i * 0.2, 0, FS)
+        cr += [(c.line_id, c.direction, round(c.t, 1)) for _, c in ft.crossings]
+    assert cr == [("L", 1, 0.4)], cr
+
+
+def test_opposite_direction():
+    tm = TrackManager(ZS)
+    cr = []
+    for i, y in enumerate([250, 260, 270, 280, 290, 320, 340, 360, 380]):
+        ft = tm.update([Track(4, box(300, y), 0.9)], i * 0.2, 0, FS)
+        cr += [c.direction for _, c in ft.crossings]
+    assert cr == [-1], cr
+
+
+def test_short_bounce_is_not_a_crossing():
+    tm = TrackManager(ZS)
+    cr = []
+    # trece în sus, apoi chenarul sare 0,2 s înapoi sub linie și revine
+    for i, y in enumerate([360, 350, 340, 330, 320, 280, 270, 260, 320, 260, 250, 240, 230, 220]):
+        ft = tm.update([Track(6, box(300, y), 0.9)], i * 0.2, 0, FS)
+        cr += [c.direction for _, c in ft.crossings]
+    assert cr == [1], cr
+
+
+def test_stitching():
+    tm = TrackManager(ZS)
+    for i in range(8):
+        ft = tm.update([Track(1, box(200, 200 + i), 0.9)], i * 0.2, 0, FS)
+    pid = ft.people[0].id
+    tm.update([], 1.8, 0, FS)
+    ft = tm.update([Track(99, box(215, 215), 0.9)], 2.1, 0, FS)
+    assert ft.people[0].id == pid and ft.stitched == 1
+    # prea departe → om nou
+    ft = tm.update([Track(99, box(215, 215), 0.9), Track(100, box(400, 215), 0.9)], 2.3, 0, FS)
+    assert len({p.id for p in ft.people + ft.tentative}) == 2
+
+
+def test_short_tracks_hidden():
+    tm = TrackManager(ZS)
+    ft = tm.update([Track(5, box(200, 200), 0.9)], 0, 0, FS)
+    assert not ft.people and len(ft.tentative) == 1
+
+
+def test_zone_enter_exit_and_scaling():
+    tm = TrackManager(ZS)
+    ent, ext = [], []
+    for i, x in enumerate([50, 60, 70, 80, 90, 95, 150, 200, 250, 600, 650]):
+        ft = tm.update([Track(8, box(x, 200), 0.9)], i * 0.25, 0, FS)
+        ent += [z for _, z in ft.entered]
+        ext += [(z, round(s, 2)) for _, z, s in ft.exited]
+    assert ent == ["Q1"] and ext == [("Q1", 0.75)], (ent, ext)
+    half = ZS.scaled_to(960, 540)
+    assert half.zones[0].polygon[1] == (250.0, 50.0)
+
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_"):
+            fn()
+            print("ok ", name)

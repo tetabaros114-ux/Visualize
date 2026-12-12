@@ -1,6 +1,10 @@
-"""O cameră = sursă video + detector + desen, într-un fir. Scoate:
-- ultimul cadru adnotat (JPEG) pentru /video/<camera_id>
-- evenimente `status` cu numărul de oameni din cadru, prin bus."""
+"""O cameră = sursă video + Processor (detector → track-uri → module → desen), într-un fir.
+
+`Processor` nu are fir și nici ceas: primește cadre și timpul lor. Îl folosește camera în timp
+real (`CameraPipeline`) și testul pe clip (`engine/tools/run_clip.py`), cadru cu cadru.
+Scoate ultimul cadru adnotat (JPEG, pentru /video/<camera_id>) și evenimentele modulelor (bus).
+"""
+import logging
 import threading
 import time
 
@@ -10,8 +14,12 @@ import numpy as np
 from .bus import bus
 from .config import load_zones, resolve_source
 from .detector import PersonTracker, Track
+from .geometry import DIRECTIONS, ZoneSet
+from .modules import REGISTRY
 from .sources import VideoSource
+from .tracks import FrameTracks, TrackManager
 
+log = logging.getLogger("visualize")
 ZONE_COLORS = {
     "queue": (0, 200, 255), "restricted": (0, 0, 255), "corridor": (255, 200, 0),
     "front": (0, 255, 255), "inside": (0, 255, 0), "crowd": (255, 0, 255), "area": (200, 200, 200),
@@ -53,42 +61,133 @@ def blur_frame(img: np.ndarray, sigma_frac: float = 0.015) -> np.ndarray:
     return cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR)
 
 
-def draw(img: np.ndarray, tracks: list[Track], zones: dict | None, blur, people: int,
-         blur_sigma: float = 0.015) -> np.ndarray:
-    """blur: False | True/"boxes" (doar chenarele) | "full" (tot cadrul)."""
+def _label(out, text, org, scale, bg, fg=(0, 0, 0)):
+    th_ = max(1, int(scale))
+    (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.5 * scale, th_)
+    x, y = int(org[0]), int(org[1])
+    cv2.rectangle(out, (x, y - th - 6), (x + tw + 6, y), bg, -1)
+    cv2.putText(out, text, (x + 3, y - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.5 * scale, fg, th_, cv2.LINE_AA)
+
+
+def draw(img: np.ndarray, ft: FrameTracks | None, detections: list[Track], zones: ZoneSet | None,
+         blur=False, blur_sigma: float = 0.015, line_counts: dict | None = None) -> np.ndarray:
+    """Cadrul afișat: blur (False | True/"boxes" | "full"), zonele cu numărul de oameni din ele,
+    liniile cu direcția și trecerile, chenarele oamenilor (ID-ul lipit; gri = încă sub 1 s)."""
     if blur == "full":
         out = blur_frame(img, blur_sigma)
     else:
         out = img.copy()
         if blur:
-            blur_people(out, tracks)
-    if zones:
-        overlay = out.copy()
-        for z in zones.get("zones", []):
-            poly = np.array(z["polygon"], dtype=np.int32)
-            col = ZONE_COLORS.get(z["type"], (200, 200, 200))
-            cv2.fillPoly(overlay, [poly], col)
-            cv2.polylines(out, [poly], True, col, 2, cv2.LINE_AA)
-        out = cv2.addWeighted(overlay, 0.18, out, 0.82, 0)
-        for ln in zones.get("lines", []):
-            a, b = (tuple(map(int, p)) for p in ln["points"])
-            cv2.line(out, a, b, (255, 255, 255), 3, cv2.LINE_AA)
+            blur_people(out, detections)  # toate detecțiile, nu doar oamenii confirmați
     scale = max(out.shape[1] / 1280, 0.5)
-    for t in tracks:
-        x1, y1, x2, y2 = map(int, t.box)
-        col = _color(t.track_id)
-        cv2.rectangle(out, (x1, y1), (x2, y2), col, max(1, int(2 * scale)), cv2.LINE_AA)
-        if t.track_id is not None:
-            label = f"#{t.track_id}"
-            (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5 * scale, max(1, int(scale)))
-            cv2.rectangle(out, (x1, y1 - th - 6), (x1 + tw + 6, y1), col, -1)
-            cv2.putText(out, label, (x1 + 3, y1 - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.5 * scale, (0, 0, 0),
-                        max(1, int(scale)), cv2.LINE_AA)
-    label = f"oameni in cadru: {people}"
+    people = ft.people if ft else []
+    if zones and (zones.zones or zones.lines):
+        overlay = out.copy()
+        for z in zones.zones:
+            poly = np.array(z.polygon, dtype=np.int32)
+            cv2.fillPoly(overlay, [poly], ZONE_COLORS.get(z.type, (200, 200, 200)))
+        out = cv2.addWeighted(overlay, 0.18, out, 0.82, 0)
+        for z in zones.zones:
+            poly = np.array(z.polygon, dtype=np.int32)
+            col = ZONE_COLORS.get(z.type, (200, 200, 200))
+            cv2.polylines(out, [poly], True, col, max(1, int(2 * scale)), cv2.LINE_AA)
+            n = sum(1 for p in people if z.id in p.zones)
+            top = min(z.polygon, key=lambda q: q[1])
+            _label(out, f"{z.id}: {n}", (top[0], top[1] + 22 * scale), scale, col)
+        for ln in zones.lines:
+            a, b = (int(ln.a[0]), int(ln.a[1])), (int(ln.b[0]), int(ln.b[1]))
+            cv2.line(out, a, b, (255, 255, 255), max(2, int(3 * scale)), cv2.LINE_AA)
+            dx, dy = DIRECTIONS.get(ln.in_direction, (0, -1))
+            m = ((a[0] + b[0]) // 2, (a[1] + b[1]) // 2)
+            cv2.arrowedLine(out, m, (int(m[0] + dx * 40 * scale), int(m[1] + dy * 40 * scale)),
+                            (255, 255, 255), max(2, int(3 * scale)), cv2.LINE_AA, tipLength=0.35)
+            n = (line_counts or {}).get(ln.id, 0)
+            _label(out, f"{ln.id}: {n}", (m[0] + 8, m[1] - 8), scale, (255, 255, 255))
+    if ft:
+        for p in ft.tentative:
+            x1, y1, x2, y2 = map(int, p.box)
+            cv2.rectangle(out, (x1, y1), (x2, y2), (150, 150, 150), 1, cv2.LINE_AA)
+        for p in people:
+            x1, y1, x2, y2 = map(int, p.box)
+            col = _color(p.id)
+            cv2.rectangle(out, (x1, y1), (x2, y2), col, max(1, int(2 * scale)), cv2.LINE_AA)
+            cv2.circle(out, (int(p.foot[0]), int(p.foot[1])), max(2, int(3 * scale)), col, -1)
+            _label(out, f"#{p.id}", (x1, y1), scale, col)
+    n_people = len(people)
     cv2.rectangle(out, (0, 0), (int(330 * scale), int(44 * scale)), (0, 0, 0), -1)
-    cv2.putText(out, label, (int(10 * scale), int(31 * scale)), cv2.FONT_HERSHEY_SIMPLEX, 0.85 * scale,
-                (255, 255, 255), max(1, int(2 * scale)), cv2.LINE_AA)
+    cv2.putText(out, f"oameni in cadru: {n_people}", (int(10 * scale), int(31 * scale)),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.85 * scale, (255, 255, 255), max(1, int(2 * scale)), cv2.LINE_AA)
     return out
+
+
+class Processor:
+    """Detector + track-uri + module + desen, pentru o cameră. Fără fir, fără ceas."""
+
+    def __init__(self, cfg: dict, emit=None):
+        self.cfg = cfg
+        self.id = cfg["id"]
+        self._emit = emit or (lambda type_, module, zone_id, data: bus.publish(type_, module, self.id, zone_id, data))
+        self.tracker = PersonTracker(cfg["model"], cfg["imgsz"], cfg["conf"])
+        self._pending_zones = None
+        self._apply_zones(load_zones(cfg.get("zones") or self.id))
+        self.gen = None
+        self.last_ft: FrameTracks | None = None
+
+    def set_zones(self, data: dict | None):
+        """Zone noi (salvate din /tools/zones, din alt fir): se aplică la începutul cadrului următor."""
+        self._pending_zones = (data,)
+
+    def _apply_zones(self, data: dict | None):
+        """Track-urile și modulele o iau de la zero cu zonele noi."""
+        self.zones = ZoneSet.from_dict(data, self.id)
+        params = self.zones.params
+        self.tracks = TrackManager(self.zones, params)
+        names = list(self.cfg.get("modules", []))
+        if self.cfg.get("debug", True) and "debug" not in names:
+            names.append("debug")
+        self.modules = []
+        for name in names:
+            cls = REGISTRY.get(name)
+            if cls is None:
+                log.info("camera %s: modulul %s nu e încă implementat, îl sar", self.id, name)
+                continue
+            self.modules.append(cls(self.id, self.zones, params, self._emit))
+        self.line_counts: dict[str, int] = {}
+
+    def reset(self):
+        self.tracks.reset()
+        for m in self.modules:
+            m.reset()
+        self.line_counts = {}
+
+    def process(self, image: np.ndarray, t: float, wall: float, gen: int = 0, render: bool = True):
+        if self._pending_zones is not None:
+            (data,), self._pending_zones = self._pending_zones, None
+            self._apply_zones(data)
+        if self.cfg.get("resize_to"):
+            image = cv2.resize(image, tuple(self.cfg["resize_to"]), interpolation=cv2.INTER_AREA)
+        if gen != self.gen:  # buclă nouă / repornire: totul de la zero
+            if self.gen is not None:
+                self.reset()
+            self.gen = gen
+        detections = self.tracker(image, gen)
+        h, w = image.shape[:2]
+        needs_image = any(m.needs_image for m in self.modules)
+        ft = self.tracks.update(detections, t, wall, (w, h), image if needs_image else None, gen)
+        for _p, c in ft.crossings:
+            if c.direction > 0:
+                self.line_counts[c.line_id] = self.line_counts.get(c.line_id, 0) + 1
+        for m in self.modules:
+            try:
+                m.on_frame(ft)
+            except Exception:  # noqa: BLE001  un modul stricat nu oprește camera
+                log.exception("camera %s: modulul %s a dat eroare", self.id, m.name)
+        self.last_ft = ft
+        out = None
+        if render:
+            out = draw(image, ft, detections, ft.zones, self.cfg["blur_people"], self.cfg["blur_sigma"],
+                       self.line_counts)
+        return ft, out
 
 
 class CameraPipeline:
@@ -97,8 +196,7 @@ class CameraPipeline:
         self.id = cfg["id"]
         self.source = VideoSource(self.id, resolve_source(cfg["source"]), fps=cfg["fps"],
                                   start_s=cfg["start_s"], end_s=cfg["end_s"], loop=cfg["loop"])
-        self.zones = load_zones(cfg.get("zones") or self.id)  # mai multe camere pot folosi aceleași zone
-        self.tracker: PersonTracker | None = None
+        self.processor: Processor | None = None
         self.jpeg: bytes | None = None
         self.jpeg_seq = 0
         self.people = 0
@@ -121,6 +219,10 @@ class CameraPipeline:
     def restart(self):
         self.source.restart()
 
+    def set_zones(self, data: dict | None):
+        if self.processor is not None:
+            self.processor.set_zones(data)
+
     def info(self) -> dict:
         f = self.source.latest()
         return {
@@ -131,14 +233,20 @@ class CameraPipeline:
             "start_s": self.cfg["start_s"], "end_s": self.cfg["end_s"],
             "blur_people": self.cfg["blur_people"], "credit": self.cfg.get("credit"),
             "video": f"/video/{self.id}",
+            "zones_id": self.cfg.get("zones") or self.id,
+            "zones": [{"id": z.id, "type": z.type} for z in self.processor.zones.zones] if self.processor else [],
+            "lines": [{"id": ln.id, "type": ln.type, "in_direction": ln.in_direction}
+                      for ln in self.processor.zones.lines] if self.processor else [],
+            "modules_active": [m.name for m in self.processor.modules] if self.processor else [],
         }
 
     def _run(self):
         cfg = self.cfg
         try:
-            self.tracker = PersonTracker(cfg["model"], cfg["imgsz"], cfg["conf"])
+            self.processor = Processor(cfg)
         except Exception as e:  # noqa: BLE001
-            self.error = f"modelul nu se încarcă: {e}"
+            self.error = f"procesorul nu pornește: {e}"
+            log.exception("camera %s", self.id)
             return
         min_dt = 1.0 / cfg["proc_fps"]
         last_seq, last_t, last_status = -1, 0.0, 0.0
@@ -150,13 +258,10 @@ class CameraPipeline:
                 continue
             dt = now - last_t
             last_seq, last_t = f.seq, now
-            image = f.image
-            if cfg.get("resize_to"):
-                image = cv2.resize(image, tuple(cfg["resize_to"]), interpolation=cv2.INTER_AREA)
-            tracks = self.tracker(image, f.gen)
-            self.people = len(tracks)
+            t = f.pos_s if not self.source.is_live else f.wall
+            ft, out = self.processor.process(f.image, t, f.wall, f.gen)
+            self.people = len(ft.people)
             self.proc_fps = 0.8 * self.proc_fps + 0.2 * (1.0 / dt) if dt < 5 else 0.0
-            out = draw(image, tracks, self.zones, cfg["blur_people"], self.people, cfg["blur_sigma"])
             sw = cfg["stream_width"]
             if sw and out.shape[1] > sw:
                 out = cv2.resize(out, (sw, int(out.shape[0] * sw / out.shape[1])), interpolation=cv2.INTER_AREA)

@@ -275,5 +275,5 @@ def save_zones(camera_id: str, body: dict = Body(...)):
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     for p in PIPELINES.values():  # camerele care rulează văd zonele noi imediat
         if (p.cfg.get("zones") or p.id) == camera_id:
-            p.zones = data
+            p.set_zones(data)
     return {"ok": True, "path": str(path.relative_to(CONFIG.parent)), "zones": len(zones), "lines": len(lines)}
