@@ -16,6 +16,8 @@ Rezultatul, în web/public/replay/ (aceleași căi ca la engine, ca site-ul să 
   <camera_id>/events.json  { camera_id, t0, duration_s, events: [{ t, type, module, zone_id, data }] }
   video/<camera_id>        primul cadru (JPEG): ce primește un <img src=".../video/<id>">
   ops/capture/<id>         capturile alertelor (dacă există), ca GET /ops/capture/{id}
+  alert-snapshots/<id>.jpg cadrul de la intrare al fiecărei alerte (GET /alerts/{id}/snapshot); cele
+                           neblurate de la camere cu oameni reali nu se iau (decât cu --real-people raw)
   history, alerts, system  răspunsurile engine-ului la GET /history, /alerts și /system din momentul
                            înregistrării (datele platformei organizatorului; web/lib/replay.ts le mută
                            în prezent). Lipsesc dacă engine-ul care rulează nu are încă aceste endpoint-uri.
@@ -303,6 +305,16 @@ def main():
             data = json.loads(_get(f"{a.engine}/{name}"))
             (out / name).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
             print(f"{name:<18}salvat ({(out / name).stat().st_size / 1024:.0f} KB)")
+            if name == "alerts":  # cadrul de la intrare al fiecărei alerte
+                saved = 0
+                for al in data.get("alerts", []):
+                    if not al.get("snapshot_url") or (al.get("camera_id") in real and not al.get("blurred")
+                                                      and a.real_people != "raw"):
+                        continue
+                    (out / "alert-snapshots").mkdir(parents=True, exist_ok=True)
+                    (out / "alert-snapshots" / f"{al['id']}.jpg").write_bytes(_get(a.engine + al["snapshot_url"]))
+                    saved += 1
+                print(f"{'alert-snapshots':<18}{saved} din {len(data.get('alerts', []))} alerte")
         except Exception as err:  # noqa: BLE001
             print(f"{name:<18}lipsește: engine-ul nu răspunde la /{name} ({err})")
     shutil.rmtree(tmp, ignore_errors=True)

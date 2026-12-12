@@ -22,7 +22,7 @@ def has_key(obj, key) -> bool:
     return False
 
 
-def call(method, path, client="127.0.0.1", server="127.0.0.1", headers=None, body=b""):
+def call(method, path, client="127.0.0.1", server="127.0.0.1", headers=None, body=b"", with_headers=False):
     """O cerere HTTP direct în aplicația ASGI, cu adresa clientului și a serverului alese de test
     (ca la uvicorn: `client` = adresa conexiunii TCP, `server` = adresa pe care a fost primită)."""
     from engine.server import app
@@ -41,8 +41,9 @@ def call(method, path, client="127.0.0.1", server="127.0.0.1", headers=None, bod
         sent.append(msg)
 
     asyncio.run(app(scope, receive, send))
-    status = next(m["status"] for m in sent if m["type"] == "http.response.start")
-    return status, b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+    start = next(m for m in sent if m["type"] == "http.response.start")
+    out = start["status"], b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+    return (*out, {k.decode().lower(): v.decode() for k, v in start.get("headers", [])}) if with_headers else out
 
 
 def test_bus_never_sends_snapshots():

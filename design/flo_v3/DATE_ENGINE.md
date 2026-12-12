@@ -12,24 +12,25 @@ tracking-ul, zonele, pragurile și evenimentele existente (`/state`, `/ws`) sunt
 | Istoric pe minut, pe zone | `GET /history`, `GET /history/{camera_id}` | graficele (15 min / 30 min / 1 oră / Azi), „față de acum 10 min”, coloana „Tendință” |
 | Alertele de azi, cu stare | `GET /alerts`, `GET /alerts/{id}` | lista de alerte, „Alerte active 2 · 1 critică · 7 azi · 5 închise” |
 | Butoanele alertei | `POST /alerts/{id}/status` | Văzut / Echipă trimisă / Rezolvat / Alarmă falsă |
+| Cadrul de la intrare al alertei | `GET /alerts/{id}/snapshot` (JPEG) | imaginea din cardul / detaliul alertei |
+| Flux fără chenare și zone | `GET /video/{id}?overlay=0` | comutatorul „arată / ascunde chenarele” de pe camere |
 | Alertă nouă sau schimbată, imediat | pe `/ws`: `type: "alert"`, `module: "alerts"` | cardul apare fără să aștepte următoarea citire |
 | Starea sistemului | `GET /system` | „6/6 camere”, „Procesare live 78%” |
 
 Din web se cer prin același domeniu, ca restul datelor: `engineUrl() + "/history"` etc.
 (`/engine/history`, `/engine/history/:id`, `/engine/alerts`, `/engine/alerts/:id`,
-`/engine/alerts/:id/status`, `/engine/system` sunt în rewrite-urile din `web/next.config.ts`).
+`/engine/alerts/:id/status`, `/engine/alerts/:id/snapshot`, `/engine/system` sunt în rewrite-urile
+din `web/next.config.ts`; `/engine/video/:id` exista deja și duce mai departe și `?overlay=0`).
 
-Toate sunt publice, fără autentificare, ca `/state`. Capturile alertelor nu vin pe ele:
-doar `snapshot_id`; imaginea se ia cu `GET {engine}/ops/capture/{snapshot_id}` (doar de pe Mac
-sau cu `X-Ops-Key`), ca până acum.
+Toate sunt publice, fără autentificare, ca `/state`. Imaginile nu vin niciodată în JSON sau pe
+`/ws`: alerta are doar adresa cadrului ei (`snapshot_url`, vezi 2.2).
 
 **De știut înainte de toate:**
-- Endpoint-urile apar abia după **repornirea engine-ului** (cel care rulează acum are codul
-  vechi și răspunde 404). Până atunci web-ul trebuie să meargă și fără ele.
+- Engine-ul care rulează (repornit pe 12 dec, 17:47) are tot ce e descris aici.
 - Totul stă doar în memorie: la repornirea engine-ului istoricul și alertele pornesc de la zero.
-- **În repo nu există încă modulul `safety`**, deci deocamdată nimeni nu trimite alerte:
-  `/alerts` răspunde cu o listă goală. Lista se umple singură când un modul trimite
-  `type: "alert"` (vezi „Ce trimite un modul”).
+- **Alerte reale vin deocamdată doar de la zona interzisă** (`cam_restricted`, „Backstage”, zona
+  `R1`): modulul `safety` are regula `restricted`. Căderea (`fall`), densitatea periculoasă,
+  agitația și „cameră oprită” nu sunt făcute: nu trimite nimeni astfel de alerte.
 
 ---
 
@@ -177,9 +178,11 @@ Modulul poate trimite el `severity` (de exemplu `crowd` cu densitate roșie + ag
       "zone_id": "Z1", "track_id": 27,
       "ts": 1797093729.0, "last_ts": 1797093749.0, "ended_ts": null,
       "ongoing": true, "duration_s": 27.4,
+      "entries": 1, "last_entry_ts": 1797093729.0, "people_now": null,
       "status": "new", "status_label": "Nouă", "closed": false,
       "history": [ { "status": "new", "ts": 1797093729.0, "label": "Nouă" } ],
-      "confidence": 0.83, "snapshot_id": "k3f9", "events": 2,
+      "confidence": 0.83, "snapshot_id": "k3f9",
+      "snapshot_url": "/alerts/20261212-0002/snapshot", "blurred": false, "events": 2,
       "data": { "kind": "fall", "track_id": 27, "duration_s": 27.4, "confidence": 0.83, "snapshot_id": "k3f9" }
     },
     {
@@ -189,16 +192,18 @@ Modulul poate trimite el `severity` (de exemplu `crowd` cu densitate roșie + ag
       "module": "safety",
       "camera_id": "cam_restricted", "camera_name": "Backstage",
       "zone_id": "R1", "track_id": 3,
-      "ts": 1797093150.0, "last_ts": 1797093150.0, "ended_ts": null,
-      "ongoing": false, "duration_s": 1.2,
+      "ts": 1797093150.0, "last_ts": 1797093250.0, "ended_ts": 1797093250.0,
+      "ongoing": false, "duration_s": 9.4,
+      "entries": 24, "last_entry_ts": 1797093240.6, "people_now": 0,
       "status": "resolved", "status_label": "Rezolvată", "closed": true,
       "history": [
         { "status": "new", "ts": 1797093150.0, "label": "Nouă" },
         { "status": "seen", "ts": 1797093170.0, "label": "Văzută" },
         { "status": "resolved", "ts": 1797093250.0, "by": "Organizator", "label": "Rezolvată" }
       ],
-      "confidence": 0.77, "snapshot_id": "p0c1", "events": 1,
-      "data": { "kind": "restricted", "track_id": 3, "duration_s": 1.2, "confidence": 0.77, "snapshot_id": "p0c1" }
+      "confidence": 0.92, "snapshot_id": "p0c1",
+      "snapshot_url": "/alerts/20261212-0001/snapshot", "blurred": false, "events": 120,
+      "data": { "kind": "restricted", "event": "exit", "track_id": 24, "duration_s": 2.2, "confidence": 0.9, "people_in_zone": 0, "ended": true }
     }
   ]
 }
@@ -216,16 +221,56 @@ Modulul poate trimite el `severity` (de exemplu `crowd` cu densitate roșie + ag
 | `last_ts` | ultima dată când modulul a retrimis-o |
 | `ended_ts` | când modulul a spus că s-a încheiat (`null` dacă n-a spus) |
 | `ongoing` | „în desfășurare”: modulul a retrimis-o în ultimele 10 s și nu a spus că s-a încheiat |
-| `duration_s` | cât durează situația: cât e în desfășurare crește la fiecare citire; apoi rămâne la ultima valoare |
+| `duration_s` | cât durează situația: cât e în desfășurare crește la fiecare citire; apoi rămâne la ultima valoare. La zona interzisă: durata intrării de acum (sau a ultimei), nu de la prima intrare |
+| `entries` | câte intrări a strâns alerta (zona interzisă, vezi 2.1); 1 la celelalte tipuri |
+| `last_entry_ts` | ora ultimei intrări |
+| `people_now` | câți oameni sunt acum în zonă (zona interzisă); `null` la celelalte tipuri |
 | `status`, `status_label`, `closed` | starea; `closed` = `resolved` sau `false_alarm` |
 | `history` | toate stările prin care a trecut, în ordine: `status`, `label`, `ts`, opțional `by` |
 | `confidence` | cea mai mare încredere trimisă de modul (`null` dacă nu trimite) |
-| `snapshot_id` | captura: `GET {engine}/ops/capture/{snapshot_id}`; `null` dacă nu are |
+| `snapshot_url` | cadrul de la intrare: `engineUrl() + snapshot_url`; `null` dacă alerta nu are (vezi 2.2) |
+| `blurred` | `true` / `false`: cadrul de la `snapshot_url` e blurat sau nu; `null` dacă nu are cadru |
+| `snapshot_id` | ultima captură trimisă de modul, pentru `GET {engine}/ops/capture/{snapshot_id}` (doar de pe Mac sau cu `X-Ops-Key`); pentru ecrane se folosește `snapshot_url` |
 | `events` | de câte ori a trimis-o modulul |
 | `data` | ultimul `data` trimis de modul, întreg (praguri, densitate etc., dacă le trimite) |
 
 `counts` (pe toate alertele de azi): `total` („7 azi”), `active` („Alerte active 2”), `closed`
 („5 închise”), `active_by_severity.critical` („1 critică”), `by_severity`, `by_status`.
+
+### 2.1 Zona interzisă: o singură alertă pe zonă
+
+Clipul rulează în buclă și oamenii intră în zonă de vreo 4 ori la fiecare 20 s. Ca lista să nu
+se umple, alertele `restricted` se țin **pe zonă, nu pe om**:
+
+- Cât timp zona are o alertă neînchisă (`new`, `seen` sau `team_sent`), fiecare intrare nouă doar
+  o actualizează: `entries` crește, `last_entry_ts` e ora ultimei intrări, `people_now` = câți
+  sunt acum în zonă, `duration_s` = de cât timp durează intrarea de acum. `ts` rămâne ora primei
+  intrări, iar starea și istoricul nu se schimbă.
+- După „Rezolvat” sau „Alarmă falsă”, **următoarea intrare** face o alertă nouă (`entries` = 1).
+  Omul care era deja în zonă când s-a apăsat butonul nu redeschide nimic.
+- `ongoing` = e cineva în zonă acum. Între intrări alerta rămâne deschisă, cu `ongoing` false și
+  `people_now` 0.
+
+Verificat pe engine-ul care rulează (12 dec, 17:50): o singură alertă, `entries` 19 → 24 peste
+bucle; Văzut → Echipă trimisă → Rezolvat; după 2 s, la intrarea următoare, alerta `…-0002`.
+
+Celelalte tipuri rămân pe om (doi oameni căzuți = două alerte).
+
+### 2.2 Cadrul de la intrare: `GET /alerts/{id}/snapshot`
+
+Fiecare alertă de zonă interzisă păstrează cadrul de la intrarea care a creat-o, cu zona și
+chenarul omului desenate cu roșu (JPEG, 1280 px lățime, ~95 KB). Intrările următoare strânse în
+aceeași alertă nu îl schimbă.
+
+- În alertă: `snapshot_url` (`"/alerts/20261212-0001/snapshot"`, relativ la engine) și `blurred`.
+  Pe ecran: `<img src={engineUrl() + alert.snapshot_url}>`. Dacă `snapshot_url` e `null`, alerta
+  nu are cadru.
+- Răspunsul are și antetul `X-Blurred: true | false` și `Cache-Control: private, max-age=3600`
+  (cadrul unei alerte nu se schimbă). Alertă fără cadru sau necunoscută → 404.
+- **`blurred`:** la clipurile sintetice (Blender: `cam_restricted`) e `false`, nu sunt oameni
+  reali. La o cameră cu oameni reali (`blur_people` în `cameras.json`) modulul salvează cadrul
+  **mereu blurat** (`true`), oricum ar fi comutatorul „Blur”. Dacă vreodată ar exista un cadru
+  neblurat de la o astfel de cameră, endpoint-ul îl dă doar de pe Mac sau cu `X-Ops-Key` (403 altfel).
 
 ### Pe `/ws`
 
@@ -248,10 +293,12 @@ Orice `emit("alert", zone_id, data)` dintr-un modul intră în listă. Din `data
 | Câmp în `data` | Obligatoriu | Ce face |
 |---|---|---|
 | `kind` | da | tipul (`fall`, `restricted`, `crowd`, `agitation`, `camera_down`) |
+| `event` | nu | `entry` / `update` / `exit` (zona interzisă): `entry` numără o intrare; după închidere doar `entry` face o alertă nouă |
 | `track_id` | nu | omul; intră în cheia incidentului |
 | `duration_s` | nu | de cât timp durează (altfel se calculează din ore) |
 | `confidence` | nu | încrederea |
-| `snapshot` | nu | captura; `bus` o scoate și lasă `snapshot_id` |
+| `snapshot` | nu | captura (data URL); `bus` o scoate din eveniment, iar alerta o păstrează pentru `/alerts/{id}/snapshot` |
+| `blurred` | nu | captura e blurată (`true` / `false`) |
 | `ended: true` | nu | situația s-a încheiat (alerta nu mai e „în desfășurare”) |
 | `severity`, `kind_label` | nu | altă gravitate / alt nume decât cele implicite |
 | `alert_key` | nu | cheia incidentului, dacă cea implicită nu e bună |
@@ -263,6 +310,11 @@ Ca durata să crească pe ecran („21 s · în desfășurare”), modulul retri
 secunde cât timp situația continuă.
 
 Încă nu trimite nimeni `camera_down` (ar fi o regulă nouă în engine; nu e făcută).
+
+Modulul `safety` trimite și o metrică pe zona interzisă (în `/state` și pe `/ws`, `module: "safety"`):
+`{ "people": 2, "ids": [4, 7], "intruders": 2, "entries_total": 36, "restricted_seconds": 1.0 }`
+(`people` = oameni în zonă acum, `intruders` = câți au trecut de prag, `entries_total` = intrări
+de la pornirea camerei).
 
 ---
 
@@ -287,7 +339,7 @@ secunde cât timp situația continuă.
 
 | Câmp | Ce e |
 |---|---|
-| `cameras_total` | camerele pornite de engine (cele din demo), nu toate din `cameras.json` |
+| `cameras_total` | camerele pornite de engine (acum 5: `cam_queue_demo`, `cam_queue_many`, `cam_booth`, `cam_crowd`, `cam_restricted`), nu toate din `cameras.json` |
 | `cameras_running` | câte merg acum (fără eroare) → „2/3 camere” |
 | `load_pct` | „Procesare live”: media pe camerele care merg a `cameras[].load_pct`; `null` dacă nu merge niciuna |
 | `cameras[].fps` | cadrele pe secundă procesate real (același `proc_fps` din evenimentele `camera`) |
@@ -302,7 +354,18 @@ procesorului: o valoare mai mare e mai bună.
 
 ---
 
-## 4. Versiunea „replay” (site-ul static, fără engine)
+## 4. Flux fără chenare: `GET /video/{id}?overlay=0`
+
+- `/video/{id}` (implicit, neschimbat): MJPEG cu chenare, ID-uri, zone și contorul din colț.
+- `/video/{id}?overlay=0`: aceeași imagine, **fără niciun desen**. Același format (MJPEG, 1280 px),
+  deci merge în același `<img>`: `<img src={engineUrl() + "/video/" + id + "?overlay=0"}>`.
+- Blurul nu ține de desen: la o cameră cu „Blur” pornit, și imaginea fără chenare e blurată.
+- Prin link-ul public, regulile rămân: `/engine/video/<cameră cu oameni reali>` e blocat și cu
+  `?overlay=0`.
+- Engine-ul pregătește cadrul fără desen doar cât timp îl cere cineva; la două secunde după ce
+  s-a închis ultimul privitor nu mai costă nimic.
+
+## 5. Versiunea „replay” (site-ul static, fără engine)
 
 `engine/tools/record_replay.py` salvează acum și răspunsurile la `/history`, `/alerts` și
 `/system` în `web/public/replay/` (dacă engine-ul care rulează le are). În `web/lib/replay.ts`:
@@ -322,17 +385,25 @@ const alert = REPLAY ? await replayPost<Alert>(`/alerts/${id}/status`, { status:
 - `replayPost("/alerts/{id}/status", {status})` ține schimbarea doar în fila deschisă
   (`sessionStorage`): nu există server. Numărătorile din `replayGet("/alerts")` țin cont de ea.
 - Alertele de pe `/ws` (`module: "alerts"`) vin și în replay, prin magazinul comun, ca restul
-  evenimentelor.
+  evenimentelor, cu starea aleasă în filă.
+- Cadrul alertei: înregistrarea salvează `/alerts/{id}/snapshot` în
+  `replay/alert-snapshots/<id>.jpg`, iar în replay `snapshot_url` e deja schimbat în
+  `/alert-snapshots/<id>.jpg`, deci `engineUrl() + alert.snapshot_url` merge la fel.
+- `?overlay=0` nu are efect în replay: există un singur video înregistrat pe cameră, cel cu chenare.
 
-Până nu se repornește engine-ul și nu se rulează din nou înregistrarea, fișierele nu există:
-în replay istoricul, alertele și starea sistemului lipsesc.
+Fișierele apar la următoarea rulare a `record_replay.py`; până atunci, în replay istoricul,
+alertele și starea sistemului lipsesc.
 
 ---
 
-## 5. Fișiere
+## 6. Fișiere
 
 - `engine/history.py`, `engine/alerts.py`, `engine/system.py`: logica (doar ascultă evenimentele).
+- `engine/modules/safety.py`: regula de zonă interzisă și cadrul de la intrare
+  (evaluare: `engine/.venv/bin/python -m engine.tools.eval_safety`).
+- `engine/pipeline.py`: cadrul fără desen pentru `?overlay=0`.
 - `engine/bus.py`: `bus.listen(fn)` (fiecare eveniment publicat ajunge și la `fn`).
 - `engine/server.py`: endpoint-urile de mai sus.
-- `engine/tests/test_data.py`: `engine/.venv/bin/python -m engine.tests.test_data`.
+- `engine/tests/test_data.py`, `engine/tests/test_safety.py`:
+  `engine/.venv/bin/python -m engine.tests.test_data` și `... -m engine.tests.test_safety`.
 - `web/next.config.ts`: rewrite-urile `/engine/...`; `web/lib/replay.ts`: `replayGet`, `replayPost`.

@@ -31,6 +31,7 @@ const liveConfig: NextConfig = {
       { source: "/engine/alerts", destination: `${ENGINE}/alerts` },
       { source: "/engine/alerts/:id", destination: `${ENGINE}/alerts/:id` },
       { source: "/engine/alerts/:id/status", destination: `${ENGINE}/alerts/:id/status` },
+      { source: "/engine/alerts/:id/snapshot", destination: `${ENGINE}/alerts/:id/snapshot` },
       { source: "/engine/system", destination: `${ENGINE}/system` },
     ];
   },

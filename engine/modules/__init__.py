@@ -4,12 +4,14 @@ from .base import Module
 from .booth import BoothModule
 from .crowd import CrowdModule
 from .debug import DebugModule
+from .safety import SafetyModule
 from .toilets import ToiletsModule
 
 REGISTRY: dict[str, type[Module]] = {
     "booth": BoothModule,
     "crowd": CrowdModule,
     "debug": DebugModule,
+    "safety": SafetyModule,
     "toilets": ToiletsModule,
 }
 

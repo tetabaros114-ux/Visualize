@@ -47,6 +47,7 @@ Se completează pe parcursul hackathonului.
 - 12 dec: link-ul public pentru juriu a fost făcut cu Claude Code: rewrite-urile spre engine și `allowedDevOrigins` (`web/next.config.ts`), regulile pentru tunel (`web/proxy.ts`), citirea `/state` când WebSocket-ul nu trece (`web/lib/engine.ts`) și `web/components/LocalOnly.tsx`.
 - 12 dec: versiunea „replay” a fost făcută cu Claude Code: `engine/tools/record_replay.py` (înregistrarea), `web/lib/replay.ts` și `web/components/VideoTile.tsx` (redarea), `web/scripts/build-replay.sh` (build-ul static). Datele din replay sunt înregistrate din engine-ul nostru, nu generate.
 - 12 dec: datele pentru platforma organizatorului au fost făcute cu Claude Code: istoricul pe minut (`engine/history.py`), ciclul de viață al alertelor (`engine/alerts.py`), starea sistemului (`engine/system.py`), endpoint-urile lor din `engine/server.py`, testele (`engine/tests/test_data.py`), `replayGet` / `replayPost` din `web/lib/replay.ts` și documentul `design/flo_v3/DATE_ENGINE.md`.
+- 12 dec: regula de zonă interzisă a fost făcută cu Claude Code: modulul `engine/modules/safety.py` (fără `fall`), evaluarea `engine/tools/eval_safety.py`, testele `engine/tests/test_safety.py`, alerta ținută pe zonă și cadrul de la intrare (`engine/alerts.py`, `GET /alerts/{id}/snapshot`), fluxul fără chenare (`/video/{id}?overlay=0`, `engine/pipeline.py`) și blocarea `/ops/camere` prin tunel (`web/proxy.ts`).
 - (de completat pe parcurs)
 
 ## Filmări cu oameni

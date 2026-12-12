@@ -8,7 +8,7 @@ from engine.alerts import MERGE_S, ONGOING_S, Alerts
 from engine.bus import Bus
 from engine.history import History
 from engine.system import system_status
-from engine.tests.test_security import DATA_URL, call, has_key
+from engine.tests.test_security import DATA_URL, JPEG, MAC, PHONE, call, has_key
 
 T0 = 1_797_080_400.0   # un minut întreg (multiplu de 60)
 
@@ -142,6 +142,68 @@ def test_alerts_through_bus_have_no_snapshots():
     assert bus.snapshot() == []                                    # alertele nu stau în /state
 
 
+def test_restricted_zone_has_one_open_alert():
+    """Clipul rulează în buclă: cât timp alerta zonei nu e închisă, intrările noi doar o actualizează."""
+    captures = {"c1": DATA_URL, "c2": "data:image/jpeg;base64,AAAA"}
+    sent = []
+    al = Alerts(publish=lambda cam, zone, a: sent.append(a), capture=captures.get)
+
+    def restricted(ts, event, track, dur, **more):
+        al.add(ev("alert", "safety", "cam_restricted", "R1", ts, kind="restricted", event=event, track_id=track,
+                  duration_s=dur, **more))
+
+    restricted(T0, "entry", 3, 1.0, snapshot_id="c1", blurred=False, confidence=0.8)
+    restricted(T0 + 2, "update", 3, 3.0)
+    restricted(T0 + 4, "entry", 5, 1.0, snapshot_id="c2", blurred=False)       # al doilea om, aceeași zonă
+    rows = al.list(now=T0 + 5)["alerts"]
+    assert len(rows) == 1
+    a = rows[0]
+    assert a["entries"] == 2 and a["last_entry_ts"] == T0 + 4 and a["people_now"] == 2 and a["ongoing"]
+    assert a["ts"] == T0 and a["duration_s"] == 6.0                               # de la intrarea primului om (T0 - 1)
+    assert a["snapshot_url"] == f"/alerts/{a['id']}/snapshot" and a["blurred"] is False
+    assert al.snapshot(a["id"]) == (JPEG, "image/jpeg", False, "cam_restricted")  # cadrul primei intrări
+    assert a["snapshot_id"] == "c2"                                               # ultima captură (pentru /ops/capture)
+    restricted(T0 + 8, "exit", 3, 9.0, ended=True)
+    assert al.get(a["id"], now=T0 + 9)["people_now"] == 1 and al.get(a["id"], now=T0 + 9)["ongoing"]
+    restricted(T0 + 10, "exit", 5, 7.0, ended=True)
+    done = al.get(a["id"], now=T0 + 30)
+    assert not done["ongoing"] and done["people_now"] == 0 and done["ended_ts"] == T0 + 10 and done["duration_s"] == 11.0
+
+    # bucla următoare a clipului: aceeași alertă, altă intrare (durata e a intrării de acum)
+    restricted(T0 + 21, "entry", 3, 1.0, snapshot_id="c2")
+    again = al.list(now=T0 + 23)["alerts"]
+    assert len(again) == 1 and again[0]["id"] == a["id"] and again[0]["entries"] == 3 and again[0]["ongoing"]
+    assert again[0]["last_entry_ts"] == T0 + 21 and again[0]["duration_s"] == 3.0 and again[0]["ended_ts"] is None
+    assert al.snapshot(a["id"])[0] == JPEG                                        # tot cadrul primei intrări
+
+    # „Rezolvat”: omul care e încă în zonă nu redeschide nimic; următoarea intrare face o alertă nouă
+    al.set_status(a["id"], "seen", now=T0 + 24)
+    al.set_status(a["id"], "resolved", now=T0 + 25)
+    restricted(T0 + 26, "update", 3, 6.0)
+    restricted(T0 + 30, "exit", 3, 10.0, ended=True)
+    assert len(al.list(now=T0 + 31)["alerts"]) == 1 and al.get(a["id"], now=T0 + 31)["events"] == 6
+    restricted(T0 + 41, "entry", 9, 1.0, snapshot_id="c2", blurred=True)
+    two = al.list(now=T0 + 42)["alerts"]
+    assert [x["status"] for x in two] == ["new", "resolved"] and two[0]["id"] != a["id"]
+    assert two[0]["entries"] == 1 and two[0]["blurred"] is True and al.snapshot(two[0]["id"])[2] is True
+    assert al.list(now=T0 + 42)["counts"]["active"] == 1
+
+    # „Alarmă falsă” închide la fel
+    al.set_status(two[0]["id"], "false_alarm", now=T0 + 43)
+    restricted(T0 + 61, "entry", 3, 1.0)
+    three = al.list(now=T0 + 62)["alerts"]
+    assert len(three) == 3 and three[0]["status"] == "new" and three[0]["snapshot_url"] is None
+    assert al.snapshot(three[0]["id"]) is None and al.snapshot("nu-exista") is None
+    # fiecare intrare a fost anunțată pe /ws (3 în prima alertă + câte una în celelalte două)
+    assert len({(x["id"], x["events"]) for x in sent if x["data"].get("event") == "entry"}) == 5
+    assert not has_key(sent, "snapshot") and not has_key(three, "_snapshot")
+
+    # alt tip de alertă rămâne pe om: doi oameni căzuți = două alerte
+    al.add(ev("alert", "safety", "cam_fall", "Z1", T0 + 70, kind="fall", track_id=1))
+    al.add(ev("alert", "safety", "cam_fall", "Z1", T0 + 71, kind="fall", track_id=2))
+    assert sum(x["kind"] == "fall" for x in al.list(now=T0 + 72)["alerts"]) == 2
+
+
 def test_system_status():
     s = system_status([
         {"id": "a", "name": "A", "public_name": "Scena", "running": True, "error": None, "fps": 9.6, "fps_target": 10, "people": 4},
@@ -199,6 +261,24 @@ def test_endpoints():
     assert post(a["id"], {"status": "resolved"})[0] == 200
     assert json.loads(call("GET", "/alerts?active=1")[1])["alerts"] == []
     assert json.loads(call("GET", "/alerts")[1])["counts"]["closed"] == 1
+
+    # captura de la intrare: publică la clipurile sintetice, cu antetul X-Blurred
+    server.bus.publish("alert", "safety", "cam_restricted", "R1", {"kind": "restricted", "event": "entry", "track_id": 4,
+                                                                   "duration_s": 1.0, "snapshot": DATA_URL, "blurred": False})
+    r = [x for x in json.loads(call("GET", "/alerts")[1])["alerts"] if x["kind"] == "restricted"][0]
+    assert r["snapshot_url"] == f"/alerts/{r['id']}/snapshot" and r["blurred"] is False and r["entries"] == 1
+    status, body, headers = call("GET", r["snapshot_url"], client=PHONE, server=MAC, with_headers=True)
+    assert status == 200 and body == JPEG and headers["content-type"] == "image/jpeg" and headers["x-blurred"] == "false"
+    assert call("GET", f"/alerts/{a['id']}/snapshot")[0] == 200 and call("GET", "/alerts/nu-exista/snapshot")[0] == 404
+    # oameni reali, captură neblurată: doar ca /ops/capture (acest calculator sau cheia)
+    server.bus.publish("alert", "safety", "cam_queue_demo", "Q1", {"kind": "restricted", "event": "entry", "track_id": 1,
+                                                                   "snapshot": DATA_URL, "blurred": False})
+    server.bus.publish("alert", "safety", "cam_queue_real", "Q1", {"kind": "restricted", "event": "entry", "track_id": 1,
+                                                                   "snapshot": DATA_URL, "blurred": True})
+    rows = {x["camera_id"]: x for x in json.loads(call("GET", "/alerts")[1])["alerts"]}
+    raw, blurred = rows["cam_queue_demo"]["snapshot_url"], rows["cam_queue_real"]["snapshot_url"]
+    assert call("GET", raw, client=PHONE, server=MAC)[0] == 403 and call("GET", raw)[0] == 200
+    assert call("GET", blurred, client=PHONE, server=MAC, with_headers=True)[2]["x-blurred"] == "true"
 
     server.PIPELINES["cam_crowd"] = FakePipeline()
     try:

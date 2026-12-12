@@ -10,13 +10,14 @@ Endpoint-uri:
     GET  /cameras                    lista camerelor + starea lor
     POST /cameras/{id}/restart       repornește clipul de la start_s
     GET/POST /blur                   comutatorul „Blur” (implicit oprit) pe camerele cu oameni reali
-    GET  /video/{id}                 MJPEG cu chenare, ID-uri și zone
+    GET  /video/{id}                 MJPEG cu chenare, ID-uri și zone; ?overlay=0 = fără niciun desen
     GET  /state                      ultima valoare pentru fiecare (modul, cameră, zonă)
     WS   /ws                         toate evenimentele, pe măsură ce apar
     GET  /ops/capture/{id}           captura unei alerte (doar pentru ecranul de siguranță, vezi mai jos)
     GET  /history, /history/{id}     valori pe minut pe zone (mulțime, cozi), ultimele 60 de minute
     GET  /alerts, /alerts/{id}       alertele de azi, cu starea și istoricul stărilor
     POST /alerts/{id}/status         Văzut / Echipă trimisă / Rezolvat / Alarmă falsă
+    GET  /alerts/{id}/snapshot       cadrul de la intrare al alertei (JPEG), cu chenarul omului
     GET  /system                     câte camere merg, cadrele pe secundă reale, încărcarea procesării
     GET  /frame/{id}?t=secunda       un cadru JPEG din clipul camerei (pentru desenat zone)
     GET  /zones/{id}                 zonele camerei (config/zones/<id>.json)
@@ -71,7 +72,8 @@ def _camera_name(camera_id: str) -> str:
 # Datele platformei organizatorului (design/flo_v3/DATE_ENGINE.md). Aditive: doar ascultă evenimentele.
 history = History()
 alerts = Alerts(camera_name=_camera_name,
-                publish=lambda camera_id, zone_id, alert: bus.publish("alert", OWN_MODULE, camera_id, zone_id, alert))
+                publish=lambda camera_id, zone_id, alert: bus.publish("alert", OWN_MODULE, camera_id, zone_id, alert),
+                capture=bus.capture)
 bus.listen(history.add)
 bus.listen(alerts.add)
 
@@ -245,6 +247,21 @@ def alerts_status(alert_id: str, body: dict = Body(...)):
     return a
 
 
+@app.get("/alerts/{alert_id}/snapshot")
+def alerts_snapshot(alert_id: str, request: Request):
+    """Cadrul de la intrare al alertei, cu zona și chenarul omului. Public pentru camerele fără oameni
+    reali (clipuri sintetice) și pentru capturile blurate; o captură neblurată de la o cameră cu
+    oameni reali (`blur_people`) se dă doar ca /ops/capture: de pe acest calculator sau cu X-Ops-Key."""
+    snap = alerts.snapshot(alert_id)
+    if snap is None:
+        raise HTTPException(404, f"alerta {alert_id} nu are captură")
+    data, media_type, blurred, camera_id = snap
+    if CAMERAS.get(camera_id, {}).get("blur_people") and not blurred:
+        require_ops(request)
+    return Response(data, media_type=media_type, headers={"Cache-Control": "private, max-age=3600",
+                                                         "X-Blurred": "true" if blurred else "false"})
+
+
 @app.get("/system")
 def system():
     rows = []
@@ -275,15 +292,20 @@ def ops_capture(capture_id: str):
 
 
 @app.get("/video/{camera_id}")
-async def video(camera_id: str):
+async def video(camera_id: str, overlay: int = 1):
+    """`overlay=0` = imaginea fără chenare, zone și contor (blurul rămâne, dacă e pornit)."""
     p = _pipeline(camera_id)
     boundary = "frame"
+    plain = overlay == 0
 
     async def stream():
         last = -1
         while True:
-            if p.jpeg is not None and p.jpeg_seq != last:
-                last, jpg = p.jpeg_seq, p.jpeg
+            if plain:
+                p.keep_plain()   # cadrul fără desen se pregătește doar cât timp îl cere cineva
+            jpg, seq = (p.jpeg_plain, p.jpeg_plain_seq) if plain else (p.jpeg, p.jpeg_seq)
+            if jpg is not None and seq != last:
+                last = seq
                 yield (f"--{boundary}\r\nContent-Type: image/jpeg\r\nContent-Length: {len(jpg)}\r\n\r\n"
                        ).encode() + jpg + b"\r\n"
             await asyncio.sleep(0.02)

@@ -100,9 +100,13 @@ function shiftTimes(v: unknown, t0: number, delta: number, step = 0): unknown {
 function toEvent(tr: Track, ev: Recorded): EngineEvent {
   const { duration_s, t0 } = tr.cam.replay;
   const loopStart = tr.start / 1000 + tr.loop * duration_s;
-  // alertele (`module: "alerts"`) au `history` cu ore exacte: se mută fără rotunjirea pe intervale
-  const shift = ev.module === "alerts" ? shiftPlain : shiftTimes;
-  const data = shift(ev.data, t0, loopStart - t0) as Record<string, unknown>;
+  // alertele (`module: "alerts"`) au `history` cu ore exacte: se mută fără rotunjirea pe intervale;
+  // primesc și starea aleasă în această filă și adresa capturii înregistrate
+  if (ev.module === "alerts") {
+    const alert = localAlert(shiftPlain(ev.data, t0, loopStart - t0) as Json);
+    return { type: ev.type, module: ev.module, camera_id: tr.cam.id, zone_id: ev.zone_id, ts: loopStart + ev.t, data: alert };
+  }
+  const data = shiftTimes(ev.data, t0, loopStart - t0) as Record<string, unknown>;
   // comutatorul „Blur”: starea e cea aleasă aici (video-ul înregistrat nu se schimbă)
   if (ev.module === "camera" && "blur_on" in data) data.blur_on = blurOn && Boolean(data.blur_available);
   return { type: ev.type, module: ev.module, camera_id: tr.cam.id, zone_id: ev.zone_id, ts: loopStart + ev.t, data };
@@ -320,17 +324,28 @@ function alertChanges(): Record<string, AlertChange[]> {
   }
 }
 
+/** O alertă înregistrată, cum se vede în această filă: cu stările puse aici (butoanele) și cu
+    adresa capturii din înregistrare (`engineUrl() + snapshot_url` → /replay/alert-snapshots/<id>.jpg). */
+function localAlert(a: Json, changes = alertChanges()): Json {
+  const history = [...((a.history as Json[] | undefined) ?? [])];
+  for (const c of changes[String(a.id)] ?? []) history.push({ ...c, label: ALERT_STATUS_LABEL[c.status] });
+  const status = String(history[history.length - 1]?.status ?? a.status);
+  return {
+    ...a,
+    history,
+    status,
+    status_label: ALERT_STATUS_LABEL[status],
+    closed: ALERT_CLOSED.includes(status),
+    snapshot_url: a.snapshot_url ? `/alert-snapshots/${a.id}.jpg` : null,
+  };
+}
+
 async function replayAlerts(): Promise<Json> {
   const snap = await snapshot("alerts");
   const base = Number(snap.now);
   const out = shiftPlain(snap, base, Date.now() / 1000 - base) as Json;
   const changes = alertChanges();
-  const alerts = (out.alerts as Json[]).map((a) => {
-    const history = [...(a.history as Json[])];
-    for (const c of changes[String(a.id)] ?? []) history.push({ ...c, label: ALERT_STATUS_LABEL[c.status] });
-    const status = String(history[history.length - 1].status);
-    return { ...a, history, status, status_label: ALERT_STATUS_LABEL[status], closed: ALERT_CLOSED.includes(status) };
-  });
+  const alerts = (out.alerts as Json[]).map((a) => localAlert(a, changes));
   const count = (f: (a: Json) => boolean) => alerts.filter(f).length;
   const counts = {
     total: alerts.length,

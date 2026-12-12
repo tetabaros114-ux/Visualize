@@ -17,10 +17,14 @@ import type { NextRequest } from "next/server";
      - /tools/* : doar de pe acest calculator (localhost, fără tunel): cadre neblurate și scriere
        în config/. Verificarea adevărată e în engine (`require_local` în engine/server.py), iar
        /frame și /zones nu trec deloc prin Next (vezi next.config.ts).
-     - /camere : nu prin tunel (pagina echipei: toate fluxurile, repornirea fiecărei camere).
+     - /camere și /ops/camere : nu prin tunel (paginile cu toate fluxurile camerelor și repornirea
+       fiecăreia; printre ele e și camera cu oameni reali).
      - /engine/video/<cameră cu oameni reali> : nu prin tunel, cât timp TUNNEL_SHOWS_REAL_PEOPLE
        e false. Camerele cu oameni reali sunt cele cu `blur_people` în config/cameras.json. */
 const TUNNEL_SHOWS_REAL_PEOPLE = false;
+
+/** Paginile cu fluxurile tuturor camerelor: nu se deschid prin link-ul public. */
+const TEAM_PAGES = ["/camere", "/ops/camere"];
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const LOOPBACK = /^(::1|(::ffff:)?127(\.\d{1,3}){3})$/i;
@@ -79,7 +83,7 @@ export function proxy(request: NextRequest) {
       : refuse("Uneltele VISUALIZE merg doar de pe calculatorul pe care rulează (http://localhost:3000/tools/...).");
   }
 
-  if (pathname === "/camere" || pathname.startsWith("/camere/")) {
+  if (TEAM_PAGES.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
     return tunnel ? refuse("Pagina „Camere” e doar pentru echipă, pe calculatorul VISUALIZE.", true) : NextResponse.next();
   }
 
@@ -91,4 +95,4 @@ export function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/tools/:path*", "/camere/:path*", "/engine/video/:path*"] };
+export const config = { matcher: ["/tools/:path*", "/camere/:path*", "/ops/camere/:path*", "/engine/video/:path*"] };

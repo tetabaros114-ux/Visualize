@@ -38,6 +38,7 @@ node_modules/
 # engine/tools/record_replay.py); evenimentele (JSON, doar cifre) intră
 web/public/replay/video/
 web/public/replay/ops/
+web/public/replay/alert-snapshots/
 web/out-replay/
 .replay-build/
 .netlify/

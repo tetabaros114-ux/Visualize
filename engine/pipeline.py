@@ -126,25 +126,33 @@ def _label(out, text, org, scale, bg, fg=(0, 0, 0)):
     cv2.putText(out, text, (x + 3, y - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.5 * scale, fg, th_, cv2.LINE_AA)
 
 
+def blur_base(img: np.ndarray, detections: list[Track], blur=False, blur_sigma: float = 0.015,
+              blur_boxes=None, blur_light: float = 0.0035, blur_head_frac: float = 0.30) -> np.ndarray:
+    """Cadrul fără niciun desen: o copie, cu blurul cerut (False | True/"boxes" | "full" | "heads").
+    E și imaginea de la /video/{id}?overlay=0."""
+    if blur == "full":
+        return blur_frame(img, blur_sigma)
+    if blur == "heads":
+        boxes = blur_boxes if blur_boxes is not None else [d.box for d in detections]
+        return blur_heads(img, boxes, blur_light, blur_head_frac, blur_sigma)
+    out = img.copy()
+    if blur:
+        blur_people(out, detections)  # toate detecțiile, nu doar oamenii confirmați
+    return out
+
+
 def draw(img: np.ndarray, ft: FrameTracks | None, detections: list[Track], zones: ZoneSet | None,
          blur=False, blur_sigma: float = 0.015, line_counts: dict | None = None,
          blur_boxes=None, blur_light: float = 0.0035, blur_head_frac: float = 0.30,
-         overlays: dict | None = None, count: int | None = None) -> np.ndarray:
+         overlays: dict | None = None, count: int | None = None, base: np.ndarray | None = None) -> np.ndarray:
     """Cadrul afișat: blur (False | True/"boxes" | "full" | "heads"), zonele cu numărul de oameni din
     ele, liniile cu direcția și trecerile, chenarele oamenilor (ID-ul lipit; gri = încă sub 1 s).
     "heads" = blur puternic pe capete (`blur_boxes`: chenarele de acum + cele pierdute de curând)
     + blur ușor pe tot cadrul. `overlays` (de la module, de ex. crowd): zone_id → eticheta și
     culoarea zonei + oamenii numărați în ea (un punct pe cap). `count` = „oameni în cadru” la
-    camerele fără tracking."""
-    if blur == "full":
-        out = blur_frame(img, blur_sigma)
-    elif blur == "heads":
-        boxes = blur_boxes if blur_boxes is not None else [d.box for d in detections]
-        out = blur_heads(img, boxes, blur_light, blur_head_frac, blur_sigma)
-    else:
-        out = img.copy()
-        if blur:
-            blur_people(out, detections)  # toate detecțiile, nu doar oamenii confirmați
+    camerele fără tracking. `base` = cadrul deja blurat (din `blur_base`), pe care se desenează direct."""
+    out = base if base is not None else blur_base(img, detections, blur, blur_sigma, blur_boxes, blur_light,
+                                                  blur_head_frac)
     scale = max(out.shape[1] / 1280, 0.5)
     people = ft.people if ft else []
     if zones and (zones.zones or zones.lines):
@@ -236,6 +244,8 @@ class Processor:
         self._apply_zones(load_zones(cfg.get("zones") or self.id))
         self.gen = None
         self.last_ft: FrameTracks | None = None
+        self.want_plain = False                    # cineva se uită la /video/{id}?overlay=0
+        self.last_plain: np.ndarray | None = None  # ultimul cadru fără desen (cu blur, dacă e pornit)
 
     def set_zones(self, data: dict | None):
         """Zone noi (salvate din /tools/zones, din alt fir): se aplică la începutul cadrului următor."""
@@ -262,7 +272,9 @@ class Processor:
             if cls is None:
                 log.info("camera %s: modulul %s nu e încă implementat, îl sar", self.id, name)
                 continue
-            self.modules.append(cls(self.id, self.zones, params, self._emit))
+            m = cls(self.id, self.zones, params, self._emit)
+            m.camera_cfg = self.cfg   # pentru modulele care au nevoie de setările camerei (blurul capturilor)
+            self.modules.append(m)
         self.line_counts: dict[str, int] = {}
 
     def _blur_boxes(self, detections: list[Track], t: float) -> list:
@@ -324,9 +336,14 @@ class Processor:
             overlays = {}
             for m in self.modules:
                 overlays.update(m.overlay())
+            base = None
+            if self.want_plain:   # același cadru blurat, o dată fără desen și o dată cu el
+                self.last_plain = blur_base(image, detections, mode, cfg["blur_sigma"], boxes,
+                                            cfg["blur_light_sigma"], cfg["blur_head_frac"])
+                base = self.last_plain.copy()
             out = draw(image, ft, detections, ft.zones, mode, cfg["blur_sigma"], self.line_counts,
                        boxes, cfg["blur_light_sigma"], cfg["blur_head_frac"], overlays,
-                       len(detections) if self.tiled else None)
+                       len(detections) if self.tiled else None, base)
         return ft, out
 
 
@@ -339,6 +356,9 @@ class CameraPipeline:
         self.processor: Processor | None = None
         self.jpeg: bytes | None = None
         self.jpeg_seq = 0
+        self.jpeg_plain: bytes | None = None   # fluxul fără chenare și zone (/video/{id}?overlay=0)
+        self.jpeg_plain_seq = 0
+        self.plain_until = 0.0                 # se codează doar cât timp îl cere cineva
         self.people = 0
         self.proc_fps = 0.0
         self.error: str | None = None
@@ -364,6 +384,11 @@ class CameraPipeline:
     def set_zones(self, data: dict | None):
         if self.processor is not None:
             self.processor.set_zones(data)
+
+    def keep_plain(self, seconds: float = 2.0):
+        """Chemată de fluxul /video/{id}?overlay=0 cât timp are un privitor: fără ea, cadrul fără
+        desen nu se mai pregătește (camera nu plătește pentru ce nu vede nimeni)."""
+        self.plain_until = time.monotonic() + seconds
 
     @property
     def blur_on(self) -> bool:
@@ -414,6 +439,8 @@ class CameraPipeline:
             dt = now - last_t
             last_seq, last_t = f.seq, now
             t = f.pos_s if not self.source.is_live else f.wall
+            want_plain = now < self.plain_until
+            self.processor.want_plain = want_plain
             ft, out = self.processor.process(f.image, t, f.wall, f.gen)
             self.people = len(ft.detections) if self.processor.tiled else len(ft.people)
             self.proc_fps = 0.8 * self.proc_fps + 0.2 * (1.0 / dt) if dt < 5 else 0.0
@@ -423,6 +450,13 @@ class CameraPipeline:
             ok, buf = cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, cfg["jpeg_quality"]])
             if ok:
                 self.jpeg, self.jpeg_seq = buf.tobytes(), self.jpeg_seq + 1
+            plain = self.processor.last_plain if want_plain else None
+            if plain is not None:
+                if sw and plain.shape[1] > sw:
+                    plain = cv2.resize(plain, (sw, int(plain.shape[0] * sw / plain.shape[1])), interpolation=cv2.INTER_AREA)
+                ok, buf = cv2.imencode(".jpg", plain, [cv2.IMWRITE_JPEG_QUALITY, cfg["jpeg_quality"]])
+                if ok:
+                    self.jpeg_plain, self.jpeg_plain_seq = buf.tobytes(), self.jpeg_plain_seq + 1
             if now - last_status >= STATUS_EVERY_S:
                 last_status = now
                 bus.publish("status", "camera", self.id, None, {
