@@ -1,5 +1,5 @@
 {
-  "_doc": "Toate sursele din demo sunt clipuri rulate în buclă la viteză reală. fps: dacă e dat, înlocuiește fps-ul din fișier (clipurile Blender sunt animate la 24 fps, dar scrise ca 30 fps). start_s/end_s: bucla rulează între ele. blur_people: oamenii se blurează în fluxul afișat.",
+  "_doc": "Toate sursele din demo sunt clipuri rulate în buclă la viteză reală. fps: dacă e dat, înlocuiește fps-ul din fișier (clipurile Blender sunt animate la 24 fps, dar scrise ca 30 fps). start_s/end_s: bucla rulează între ele. blur_people: \"boxes\" = blur doar pe chenarele detectate (scapă cine nu e detectat), \"full\" = tot cadrul pixelat, cu chenarele desenate peste (pentru oameni reali).",
   "cameras": [
     {
       "id": "cam_queue_few",
@@ -22,7 +22,7 @@
       "name": "Coadă reală la un local – scurtă",
       "source": "data/coada/laziz_short.mp4",
       "modules": ["toilets"],
-      "start_s": 0, "loop": true, "demo": true, "blur_people": true,
+      "start_s": 0, "loop": true, "demo": true, "blur_people": "full",
       "credit": "Filmare proprie, cu acordul localului"
     },
     {
@@ -30,7 +30,7 @@
       "name": "Coadă reală la un local – lungă",
       "source": "data/coada/laziz_long.mp4",
       "modules": ["toilets"],
-      "start_s": 0, "loop": true, "demo": true, "blur_people": true,
+      "start_s": 0, "loop": true, "demo": true, "blur_people": "full",
       "credit": "Filmare proprie, cu acordul localului"
     },
     {

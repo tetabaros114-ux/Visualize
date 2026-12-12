@@ -7,7 +7,7 @@
 > - **La prezentare NU avem voie cu demo live:** nici camera, nici scena cu benzi. Toate sursele sunt clipuri înregistrate, rulate în buclă **la viteză reală** (nu mai repede) și procesate în timp real, ca niște camere.
 > - Câte o cameră pe clip (în `config/cameras.json`):
 >   - `cam_queue_few`, `cam_queue_many` (toilets): `data/sintetic/toilets_queue_few|many`
->   - `cam_queue_real_short`, `cam_queue_real_long` (toilets): `data/coada/laziz_short|long.mp4`, coadă reală la un local, filmată din spate cu acordul managerului. **Oamenii se blurează automat în fluxul afișat** (`blur_people: true`).
+>   - `cam_queue_real_short`, `cam_queue_real_long` (toilets): `data/coada/laziz_short|long.mp4`, coadă reală la un local, filmată din spate cu acordul managerului. **Oamenii se blurează automat în fluxul afișat** (`blur_people: "full"`: tot cadrul pixelat, cu chenarele peste; blurul doar pe chenare lasă la vedere pe cine ratează YOLO).
 >   - `cam_booth` (booth): `data/sintetic/booth_busy`
 >   - `cam_fall` (safety): `data/sintetic/fall_yes_plaza`
 >   - `cam_restricted` (safety): `data/sintetic/restricted_backstage`

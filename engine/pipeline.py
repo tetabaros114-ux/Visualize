@@ -43,10 +43,21 @@ def blur_people(img: np.ndarray, tracks: list[Track]):
             cv2.resize(small, (x2 - x1, y2 - y1), interpolation=cv2.INTER_NEAREST), (0, 0), 3)
 
 
-def draw(img: np.ndarray, tracks: list[Track], zones: dict | None, blur: bool, people: int) -> np.ndarray:
-    out = img.copy()
-    if blur:
-        blur_people(out, tracks)
+def blur_frame(img: np.ndarray) -> np.ndarray:
+    """Tot cadrul pixelat: nimeni nu se recunoaște, nici oamenii pe care YOLO i-a ratat."""
+    h, w = img.shape[:2]
+    small = cv2.resize(img, (max(2, w // 24), max(2, h // 24)), interpolation=cv2.INTER_AREA)
+    return cv2.GaussianBlur(cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR), (0, 0), 2)
+
+
+def draw(img: np.ndarray, tracks: list[Track], zones: dict | None, blur, people: int) -> np.ndarray:
+    """blur: False | True/"boxes" (doar chenarele) | "full" (tot cadrul)."""
+    if blur == "full":
+        out = blur_frame(img)
+    else:
+        out = img.copy()
+        if blur:
+            blur_people(out, tracks)
     if zones:
         overlay = out.copy()
         for z in zones.get("zones", []):
