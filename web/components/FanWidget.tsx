@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Toilet, Users, Utensils, WifiOff } from "@/components/icons";
+import { ArrowRight, Timer, Toilet, Users, Utensils, WifiOff } from "@/components/icons";
 import { CROWD_LEVELS, NO_DATA, type Level } from "@/components/LevelPill";
 import { LABEL, segItem, SEG_D } from "@/components/styles";
 import { AnimatedNumber, EmptyState, LiveBadge, Skeleton, StatusPill } from "@/components/ui";
@@ -77,9 +77,19 @@ function useWidgetData() {
       return rank(a) - rank(b) || (a.data.est_wait_min ?? a.data.people) - (b.data.est_wait_min ?? b.data.people);
     });
   // „Cel mai rapid” doar între cozi de același fel (toalete cu toalete) și doar dacă sunt cel puțin două cu timp
+  const sameKind = (q: (typeof queues)[number]) => queues.filter((o) => o.kind === q.kind && o.fresh && o.data.est_wait_min != null);
   const isFastest = (q: (typeof queues)[number]) => {
-    const same = queues.filter((o) => o.kind === q.kind && o.fresh && o.data.est_wait_min != null);
+    const same = sameKind(q);
     return same.length > 1 && same[0].camera_id === q.camera_id && same[0].zone_id === q.zone_id;
+  };
+  // Cât economisește fanul la cea mai rapidă coadă: diferența dintre minutele ei și ale următoarei de același
+  // fel, ambele din engine și rotunjite ca pe ecran (fanul vede „2 min” și „6 min” → „~4 min”). Nu apare sub
+  // un minut și nici când timpul celei rapide e doar un minim („cel puțin”).
+  const savingAt = (q: (typeof queues)[number]) => {
+    if (!isFastest(q) || q.data.at_least) return null;
+    const [a, b] = sameKind(q);
+    const min = Math.round(b.data.est_wait_min!) - Math.round(a.data.est_wait_min!);
+    return min >= 1 ? { min, where: q.name.split(" · ").pop() ?? q.name } : null;
   };
   const crowds = eventsOf<CrowdData>(latest, "crowd")
     .map((e) => ({ ...e, ...nameOf(cameras, e.camera_id), fresh: isFresh(e.ts, now) }))
@@ -89,7 +99,18 @@ function useWidgetData() {
   const ago = now && lastTs ? Math.max(0, Math.round(now / 1000 - lastTs)) : null;
   const loading = !connected && queues.length === 0 && crowds.length === 0;
   const live = connected && ago != null && ago <= 15;
-  return { connected, queues, crowds, isFastest, ago, loading, live };
+  return { connected, queues, crowds, isFastest, savingAt, ago, loading, live };
+}
+
+/** „Economisești ~X min la Zona A” (Arctic Blue, ca „Cel mai rapid”). */
+function Saving({ s }: { s: { min: number; where: string } | null }) {
+  if (!s) return null;
+  return (
+    <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-arctic/15 px-3 py-1 text-14 font-semibold text-arctic">
+      <Timer size={14} strokeWidth={2} aria-hidden />
+      Economisești ~{s.min} min la {s.where}
+    </p>
+  );
 }
 
 function updatedText(ago: number | null) {
@@ -151,7 +172,7 @@ function Minutes({ min, size = "text-56" }: { min: number | null; size?: string 
 /* ---------- 4.1 Cardul ---------- */
 
 function FanCard({ onOpen }: { onOpen: () => void }) {
-  const { connected, queues, crowds, ago, loading, live } = useWidgetData();
+  const { connected, queues, crowds, savingAt, ago, loading, live } = useWidgetData();
   const fastest = queues.find((q) => q.fresh && q.kind === "toilets" && q.data.est_wait_min != null) ?? queues.find((q) => q.fresh);
   const zone = crowds.find((c) => c.fresh);
   const lvl = fastest ? waitLevel(fastest.data.est_wait_min) : null;
@@ -197,6 +218,7 @@ function FanCard({ onOpen }: { onOpen: () => void }) {
               {lvl && <StatusPill tone={lvl.tone} label={lvl.label} />}
             </div>
           )}
+          {fastest && <Saving s={savingAt(fastest)} />}
 
           {/* zona principală și nivelul ei */}
           <div className="mt-4 flex items-center gap-3 border-t border-hair-d pt-4">
@@ -231,7 +253,7 @@ function FanCard({ onOpen }: { onOpen: () => void }) {
 type Tab = "queues" | "crowd";
 
 function FanFull() {
-  const { connected, queues, crowds, isFastest, ago, loading, live } = useWidgetData();
+  const { connected, queues, crowds, isFastest, savingAt, ago, loading, live } = useWidgetData();
   const [tab, setTab] = useState<Tab>("queues");
   const tabs: { id: Tab; label: string; count: number }[] = [
     { id: "queues", label: "Cozi", count: queues.length },
@@ -327,6 +349,7 @@ function FanFull() {
                     )}
                     {lvl && <StatusPill tone={lvl.tone} label={lvl.label} />}
                   </div>
+                  {best && <Saving s={savingAt(q)} />}
                 </article>
               );
             })
