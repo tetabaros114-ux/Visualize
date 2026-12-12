@@ -353,6 +353,7 @@
 .org .cz-outs li { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .org .cz-ov { display: inline-flex; align-items: baseline; gap: 4px; font-size: 24px; line-height: 1; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .org .cz-ov .ge { font-size: 16px; margin-right: 0; }
+.org .cz-ov.txt { font-size: 18px; letter-spacing: -0.01em; padding-top: 4px; } /* un text (direcția valului), nu o cifră */
 .org .cz-ol { font-size: 12.5px; color: var(--o-text-2); }
 .org .cz-acc { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
 .org .cz-acc li { display: flex; align-items: flex-start; gap: 8px; }

@@ -75,8 +75,8 @@ function liveHref(cameraId: string | null, fallback: string) {
   if (!cameraId) return null;
   if (cameraId.startsWith("cam_queue")) return "/ops/toalete";
   if (cameraId.startsWith("cam_booth")) return "/sponsor";
-  if (cameraId === "cam_crowd") return "/ops/multime";
-  if (cameraId === "cam_restricted" || cameraId === "cam_fall") return "/ops/alerte";
+  if (cameraId.startsWith("cam_crowd") || cameraId.startsWith("cam_surge")) return "/ops/multime";
+  if (cameraId.startsWith("cam_restricted") || cameraId.startsWith("cam_fall")) return "/ops/alerte";
   return fallback;
 }
 
@@ -97,13 +97,13 @@ function Outputs({ items }: { items: CaseOutput[] }) {
     <ul className="cz-outs">
       {items.slice(0, 4).map((o) => (
         <li key={o.label}>
-          <span className="cz-ov">
+          <span className={typeof o.value === "string" ? "cz-ov txt" : "cz-ov"}>
             {o.at_least && (
               <span className="ge" title="cel puțin">
                 ≥
               </span>
             )}
-            {fmt(o.value)}
+            {typeof o.value === "number" ? fmt(o.value) : o.value}
             {o.unit && <span className="unit">{o.unit}</span>}
           </span>
           <span className="cz-ol">{o.label}</span>

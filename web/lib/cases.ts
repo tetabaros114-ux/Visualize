@@ -10,7 +10,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export type CaseOutput = { label: string; value: number; unit?: string; at_least?: boolean };
+/** `value`: o cifră sau un text scurt (de exemplu direcția valului: „față-dreapta”). */
+export type CaseOutput = { label: string; value: number | string; unit?: string; at_least?: boolean };
 export type CaseAccuracy = { label: string; engine?: number; truth?: number; value?: number };
 export type CaseFeature = { id: string; label: string; active: boolean };
 
@@ -65,8 +66,9 @@ function parseCase(entry: Obj): CaseEval | null {
   const n = pick("case");
   const outputs = list(detail.outputs)
     .map(obj)
-    .filter((o): o is Obj => !!o && !!str(o.label) && isNum(o.value))
-    .map((o) => ({ label: str(o.label)!, value: o.value as number, unit: str(o.unit) ?? undefined, at_least: o.at_least === true }));
+    // value null (engine-ul n-a avut ce măsura) = cifra nu apare
+    .filter((o): o is Obj => !!o && !!str(o.label) && (isNum(o.value) || !!str(o.value)))
+    .map((o) => ({ label: str(o.label)!, value: isNum(o.value) ? o.value : str(o.value)!, unit: str(o.unit) ?? undefined, at_least: o.at_least === true }));
   const accuracy = list(detail.accuracy)
     .map(obj)
     .filter((o): o is Obj => !!o && !!str(o.label) && ((isNum(o.engine) && isNum(o.truth)) || isNum(o.value)))
