@@ -65,6 +65,8 @@
   ],
   "lines": [],
   "params": {
-    "fall_seconds": 7
+    "fall_detect": true,
+    "fall_seconds": 3,
+    "_fall_doc": "13 dec: regula de cădere din engine/modules/safety.py (pose) a trecut evaluarea: 3 căderi din 3 pe fall_yes_plaza, zero alerte pe fall_no_plaza (cam_fall_no folosește același fișier de zone). Pragul era 7 s în planul inițial; Ștefan a cerut 3 s."
   }
 }

@@ -139,3 +139,23 @@ class TiledPersonDetector:
                        or (ry1 > 0 and box[1] - ry1 < m) or (ry2 < h and ry2 - box[3] < m))
                 dets.append((box, float(c), src, cut))
         return [Track(None, box, conf) for box, conf in merge_tiled(dets)]
+
+
+class PoseEstimator:
+    """YOLO26-pose pe cadrul întreg (pentru regula de cădere din `safety`): pentru fiecare om
+    (chenar, încredere, 17 puncte COCO ca [x, y, încredere]). Fără tracking."""
+
+    def __init__(self, model="yolo26n-pose.pt", imgsz=960, conf=0.2):
+        self.model = YOLO(str(MODELS / model))
+        self.imgsz = imgsz
+        self.conf = conf
+
+    def __call__(self, image: np.ndarray) -> list[tuple]:
+        with _INFER_LOCK:
+            res = self.model.predict(image, conf=self.conf, imgsz=self.imgsz, device=DEVICE, verbose=False)[0]
+        if res.boxes is None or len(res.boxes) == 0 or res.keypoints is None:
+            return []
+        xyxy = res.boxes.xyxy.cpu().numpy()
+        confs = res.boxes.conf.cpu().numpy()
+        kps = res.keypoints.data.cpu().numpy()
+        return [(tuple(map(float, b)), float(c), k) for b, c, k in zip(xyxy, confs, kps)]

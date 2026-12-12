@@ -1,0 +1,128 @@
+{
+ "id": "fall_no_plaza",
+ "case": 6,
+ "camera_id": "cam_fall_no",
+ "title": "Oameni care stau jos, fără căderi",
+ "passed": true,
+ "summary": "Aceeași piață, fără nicio cădere: oamenii stau turcește, în genunchi, ghemuiți sau pe jos, sprijiniți în mâini. VISUALIZE nu trebuie să dea nicio alertă.",
+ "outputs": [
+  {
+   "label": "alerte de cădere",
+   "value": 0
+  },
+  {
+   "label": "oameni în posturi joase",
+   "value": 9
+  }
+ ],
+ "accuracy": [
+  {
+   "label": "alarme false",
+   "value": 0
+  },
+  {
+   "label": "oameni în posturi joase, fără alertă",
+   "engine": 9,
+   "truth": 9
+  }
+ ],
+ "features": [
+  {
+   "id": "fall",
+   "label": "Alertă de cădere",
+   "active": true,
+   "passed": true,
+   "target": "zero alerte",
+   "result": "0 alerte"
+  }
+ ],
+ "note": null,
+ "video": "/cazuri/fall_no_plaza.mp4",
+ "video_info": {
+  "mb": 2.47,
+  "fps": 12.0,
+  "frames": 240,
+  "width": 1280,
+  "height": 720,
+  "duration_s": 20.0
+ },
+ "clip": {
+  "file": "data/sintetic/fall_no_plaza/fall_no_plaza.mp4",
+  "width": 1920,
+  "height": 1080,
+  "fps_file": 30.0,
+  "frames": 480,
+  "duration_file_s": 16.0,
+  "fps_scene": 24.0,
+  "duration_scene_s": 20.0,
+  "processed_frames": 240,
+  "processed_every": 2
+ },
+ "truth": {
+  "falls": 0,
+  "fallen": [],
+  "on_ground_frames": {},
+  "getting_up_frames": {},
+  "on_ground_s": {},
+  "assisted": {},
+  "low_postures_not_falls": [
+   {
+    "id": "K1",
+    "posture": "sits cross-legged"
+   },
+   {
+    "id": "K2",
+    "posture": "squats taking a photo"
+   },
+   {
+    "id": "K3",
+    "posture": "one knee, ties shoelace"
+   },
+   {
+    "id": "K4",
+    "posture": "kneels on both knees"
+   },
+   {
+    "id": "K5",
+    "posture": "sits, legs out, leaning back"
+   },
+   {
+    "id": "K6",
+    "posture": "sits, legs out, leaning back"
+   },
+   {
+    "id": "G1",
+    "posture": "sits on paving, drinking"
+   },
+   {
+    "id": "G2",
+    "posture": "sits on paving, drinking"
+   },
+   {
+    "id": "G3",
+    "posture": "sits on paving, drinking"
+   },
+   {
+    "id": "K1",
+    "posture": "returns, bent forward laughing"
+   }
+  ],
+  "people_in_low_postures": 9
+ },
+ "engine": {
+  "active": true,
+  "alerts": 0,
+  "threshold_s": null,
+  "alerted_people": [],
+  "alert_frames": [],
+  "horizontal_without_alert": 0,
+  "events": 0
+ },
+ "diff": {
+  "caught": [],
+  "missed": [],
+  "false_alerts": 0,
+  "false_alert_people": []
+ },
+ "generated_at": 1797116727
+}

@@ -518,7 +518,175 @@ class Restricted(Case):
                 "features": [], "passed": len(caught) == len(self.t_in) and not false}
 
 
-CASES: list[type[Case]] = [QueueFew, QueueMany, Booth, Restricted]
+class Fall(Case):
+    """Căderile: alertele `kind: fall` ale modulului safety, potrivite cu omul din adevăr după chenar."""
+    folder_truth_low = False
+
+    def load_truth(self):
+        self.t_down: dict[str, int] = {}     # om → cadrul în care ajunge la sol
+        self.t_up: dict[str, int] = {}       # om → cadrul în care începe să se ridice
+        self.low: list[dict] = []            # posturi joase care NU sunt căderi (fall_no)
+        for e in self.events():
+            if "measured_on_ground_s" in e:
+                self.t_down[e["id"]] = frame_of(e["measured_on_ground_s"])
+                self.t_up[e["id"]] = frame_of(e["measured_starts_getting_up_s"])
+            elif e.get("posture"):
+                self.low.append({"id": e["id"], "posture": e["posture"]})
+        self.lying = {fr["frame"]: sum(1 for p in fr["people"] if p.get("lying")) for fr in self.gt_frames()}
+        self.t_assist = self.truth_assist()
+        self.alerts: dict[int, dict] = {}    # id-ul din engine → ce s-a întâmplat cu el
+        self.short: dict[int, dict] = {}     # la orizontală, dar fără alertă (sub prag sau fără coborâre)
+        self._n = 0
+        self._down_now = 0
+        self.feature_on = False
+
+    def truth_assist(self, dist_m: float = 1.0, seconds: float = 2.0) -> dict:
+        """Din adevăr: lângă ce om căzut stă altcineva (picioarele la < 1 m de corpul întins, pe sol,
+        cel puțin 2 s la rând). Pozițiile din imagine se duc în metri cu omografia zonei camerei."""
+        from ..config import load_zones
+        cam = load_cameras()[self.camera_id]
+        zones = load_zones(cam.get("zones") or self.camera_id) or {}
+        z = next((z for z in zones.get("zones", []) if z.get("world_xy_m")), None)
+        if z is None:
+            return {}
+        H, _ = cv2.findHomography(np.float32(z["polygon"]), np.float32(z["world_xy_m"]))
+
+        def world(pt):
+            return cv2.perspectiveTransform(np.float32([pt]).reshape(-1, 1, 2), H).reshape(2)
+
+        near: dict[tuple, list[int]] = {}
+        for fr in self.gt_frames():
+            people = {p["id"]: p for p in fr["people"]}
+            for k, p in people.items():
+                if not p.get("lying"):
+                    continue
+                a, b = world(p["head_px"]), world(p["feet_px"])
+                ab = b - a
+                for o, q in people.items():
+                    if o == k or q.get("lying"):
+                        continue
+                    w = world(q["feet_px"])
+                    u = float(np.clip(np.dot(w - a, ab) / (float(np.dot(ab, ab)) or 1.0), 0.0, 1.0))
+                    if float(np.linalg.norm(w - (a + u * ab))) < dist_m:
+                        near.setdefault((k, o), []).append(fr["frame"])
+        out = {}
+        for (k, o), fs in near.items():
+            run, best = [fs[0]], []
+            for f in fs[1:]:
+                if f - run[-1] > 12:   # o pauză de peste jumătate de secundă rupe șirul
+                    best = max(best, run, key=len)
+                    run = []
+                run.append(f)
+            best = max(best, run, key=len)
+            if (best[-1] - best[0]) / SCENE_FPS >= seconds:
+                out[k] = {"by": o, "from_s": sec_of(best[0]), "to_s": sec_of(best[-1]),
+                          "assisted_from_s": round(sec_of(best[0]) + seconds, 2)}
+        return out
+
+    def on_frame(self, frame, t, ft, proc):
+        m = self.module(proc, "safety")
+        self.feature_on = bool(m.params.get("fall_detect"))
+        for cid, c in m.down.items():
+            rec = self.alerts.get(cid) if c["alerted"] else self.short.setdefault(cid, {"first": frame_of(c["first"])})
+            if c["alerted"] and rec is None:
+                self.short.pop(cid, None)
+                rec = self.alerts[cid] = {"alert_frame": frame, "who": self.who(frame, c["box"]),
+                                          "down_frame": frame_of(c["first"]), "assisted_frame": None,
+                                          "torso_deg": int(round(c.get("ang", 0)))}
+                self.banner(frame, "ALERTA: OM CAZUT", CORAL, 48)
+            rec["last_frame"] = frame_of(c["last"])
+            if c["alerted"] and c["assisted"] and rec["assisted_frame"] is None:
+                rec["assisted_frame"] = frame
+                self.banner(frame, "CINEVA IL AJUTA: gravitate mai mica", YELLOW, 48)
+        self._n = m.falls_total
+        self._down_now = sum(1 for c in m.down.values() if c["alerted"])
+
+    def hud(self, frame):
+        upto = sum(1 for f in self.t_down.values() if f <= frame)
+        return [f"ADEVAR  caderi {upto} | la sol acum {self.lying.get(frame, 0)}",
+                f"ENGINE  alerte {self._n} | la sol acum {self._down_now}"]
+
+    def evaluate(self, r):
+        ev = [e for e in r["events"] if e["module"] == "safety" and e["type"] == "alert" and e["data"].get("kind") == "fall"]
+        entries = [e for e in ev if e["data"]["event"] == "entry"]
+        for e in ev:
+            e["data"].pop("snapshot", None)
+        thr = entries[0]["data"]["threshold_s"] if entries else None
+        caught, false = [], []
+        left = dict(self.t_down)
+        for a in sorted(self.alerts.values(), key=lambda a: a["alert_frame"]):
+            who = a["who"]
+            if who in left and left[who] - 24 <= a["alert_frame"] <= self.t_up[who] + 48:
+                down = left.pop(who)
+                caught.append({"id": who, "truth_down_frame": down, "alert_frame": a["alert_frame"],
+                               "alert_delay_s": round((a["alert_frame"] - down) / SCENE_FPS, 2),
+                               "engine_on_ground_s": round((a["last_frame"] - a["down_frame"]) / SCENE_FPS, 1),
+                               "truth_on_ground_s": round((self.t_up[who] - down) / SCENE_FPS, 1),
+                               "assisted": a["assisted_frame"] is not None,
+                               "assisted_from_s": sec_of(a["assisted_frame"]) if a["assisted_frame"] else None})
+            else:
+                false.append(a)
+        truth = {"falls": len(self.t_down), "fallen": sorted(self.t_down),
+                 "on_ground_frames": self.t_down, "getting_up_frames": self.t_up,
+                 "on_ground_s": {k: round((self.t_up[k] - v) / SCENE_FPS, 1) for k, v in self.t_down.items()},
+                 "assisted": self.t_assist,
+                 "low_postures_not_falls": self.low,
+                 "people_in_low_postures": len({p["id"] for p in self.low})}
+        engine = {"active": self.feature_on, "alerts": len(self.alerts), "threshold_s": thr,
+                  "alerted_people": [a["who"] for a in self.alerts.values()],
+                  "alert_frames": [a["alert_frame"] for a in self.alerts.values()],
+                  "horizontal_without_alert": len(self.short),
+                  "events": len(ev)}
+        diff = {"caught": caught, "missed": sorted(left), "false_alerts": len(false),
+                "false_alert_people": [a["who"] for a in false]}
+        ok = self.feature_on and not left and not false
+        features = [{"id": "fall", "label": "Alertă de cădere", "active": self.feature_on,
+                     "passed": ok if self.feature_on else False,
+                     "target": f"{len(self.t_down)} din {len(self.t_down)}" if self.t_down else "zero alerte",
+                     "result": (f"{len(caught)} din {len(self.t_down)}, {len(false)} alarme false" if self.t_down
+                                else f"{len(self.alerts)} alerte") if self.feature_on else "oprită"}]
+        if self.t_down:
+            outputs = [{"label": "alerte de cădere", "value": len(self.alerts)},
+                       {"label": "alerta vine după", "value": max((c["alert_delay_s"] for c in caught), default=None), "unit": "s"},
+                       {"label": "căderi cu cineva lângă om", "value": sum(1 for c in caught if c["assisted"])}]
+            as_ok = sum(1 for c in caught if c["assisted"] and c["id"] in self.t_assist)
+            as_false = sum(1 for c in caught if c["assisted"] and c["id"] not in self.t_assist)
+            diff["assisted"] = {"truth": sorted(self.t_assist), "engine": sorted(c["id"] for c in caught if c["assisted"])}
+            accuracy = [{"label": "căderi prinse", "engine": len(caught), "truth": len(self.t_down)},
+                        {"label": "alarme false", "value": len(false)},
+                        {"label": "căderi cu cineva lângă om", "engine": as_ok, "truth": len(self.t_assist)},
+                        {"label": "„asistat” pus greșit", "value": as_false},
+                        {"label": "timp la sol (s, în medie)",
+                         "engine": round(float(np.mean([c["engine_on_ground_s"] for c in caught])), 1) if caught else None,
+                         "truth": round(float(np.mean(list(truth["on_ground_s"].values()))), 1)}]
+        else:
+            outputs = [{"label": "alerte de cădere", "value": len(self.alerts)},
+                       {"label": "oameni în posturi joase", "value": truth["people_in_low_postures"]}]
+            accuracy = [{"label": "alarme false", "value": len(self.alerts)},
+                        {"label": "oameni în posturi joase, fără alertă",
+                         "engine": truth["people_in_low_postures"] - len({a["who"] for a in self.alerts.values()}),
+                         "truth": truth["people_in_low_postures"]}]
+        return {"truth": truth, "engine": engine, "diff": diff, "outputs": outputs, "accuracy": accuracy,
+                "features": features, "passed": ok}
+
+
+class FallYes(Fall):
+    id, case, camera_id = "fall_yes_plaza", 5, "cam_fall"
+    title = "Căderi în piață"
+    summary = ("Trei oameni cad pe rând și rămân la pământ; lângă unul dintre ei se oprește cineva. VISUALIZE "
+               "dă alertă pentru fiecare om căzut și scade gravitatea când cineva îl ajută.")
+    note = ("Alerta înseamnă „verificare de către om”, nu diagnostic. Într-o mulțime deasă un om căzut nu se "
+            "vede: acolo urmărim densitatea și valul.")
+
+
+class FallNo(Fall):
+    id, case, camera_id = "fall_no_plaza", 6, "cam_fall_no"
+    title = "Oameni care stau jos, fără căderi"
+    summary = ("Aceeași piață, fără nicio cădere: oamenii stau turcește, în genunchi, ghemuiți sau pe jos, "
+               "sprijiniți în mâini. VISUALIZE nu trebuie să dea nicio alertă.")
+
+
+CASES: list[type[Case]] = [QueueFew, QueueMany, Booth, Restricted, FallYes, FallNo]
 PARAM_OVER: dict = {}   # --param cheie=valoare: params de zonă suprascriși doar pentru rularea asta (funcții în probă)
 
 

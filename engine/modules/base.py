@@ -42,3 +42,6 @@ class Module:
     def overlay(self) -> dict:
         """Opțional, pentru desenul din flux: zone_id → {"label", "color" (BGR), "boxes", "points"}."""
         return {}
+
+    def annotate(self, img) -> None:
+        """Opțional: desen propriu al modulului peste cadrul adnotat (de ex. omul căzut), pe loc."""

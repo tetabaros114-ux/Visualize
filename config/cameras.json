@@ -103,6 +103,23 @@
       "public_kind": "area"
     },
     {
+      "id": "cam_fall_no",
+      "name": "Piață – posturi joase, fără căderi (sintetic)",
+      "source": "data/sintetic/fall_no_plaza/fall_no_plaza.mp4",
+      "zones": "cam_fall",
+      "modules": [
+        "safety"
+      ],
+      "fps": 24,
+      "start_s": 0,
+      "loop": true,
+      "demo": false,
+      "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă",
+      "public_name": "Piața centrală (fără căderi)",
+      "public_kind": "area",
+      "_doc": "Aceeași cameră și aceeași zonă ca la cam_fall; 9 oameni stau jos, în genunchi sau aplecați și nimeni nu cade. E proba că regula de cădere nu dă alarme false (engine/tools/eval_all.py fall_no_plaza)."
+    },
+    {
       "id": "cam_restricted",
       "name": "Backstage – zonă interzisă (sintetic)",
       "source": "data/sintetic/restricted_backstage/restricted_backstage.mp4",

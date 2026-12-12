@@ -1,5 +1,5 @@
 {
- "generated_at": 1797115410,
+ "generated_at": 1797116727,
  "cases": [
   {
    "id": "toilets_queue_few",
@@ -58,6 +58,44 @@
    "title": "Zonă interzisă, backstage",
    "video": "/cazuri/restricted_backstage.mp4",
    "features": []
+  },
+  {
+   "id": "fall_yes_plaza",
+   "file": "fall_yes_plaza.json",
+   "case": 5,
+   "camera_id": "cam_fall",
+   "passed": true,
+   "title": "Căderi în piață",
+   "video": "/cazuri/fall_yes_plaza.mp4",
+   "features": [
+    {
+     "id": "fall",
+     "label": "Alertă de cădere",
+     "active": true,
+     "passed": true,
+     "target": "3 din 3",
+     "result": "3 din 3, 0 alarme false"
+    }
+   ]
+  },
+  {
+   "id": "fall_no_plaza",
+   "file": "fall_no_plaza.json",
+   "case": 6,
+   "camera_id": "cam_fall_no",
+   "passed": true,
+   "title": "Oameni care stau jos, fără căderi",
+   "video": "/cazuri/fall_no_plaza.mp4",
+   "features": [
+    {
+     "id": "fall",
+     "label": "Alertă de cădere",
+     "active": true,
+     "passed": true,
+     "target": "zero alerte",
+     "result": "0 alerte"
+    }
+   ]
   }
  ]
 }

@@ -348,6 +348,11 @@ class Processor:
             out = draw(image, ft, detections, ft.zones, mode, cfg["blur_sigma"], self.line_counts,
                        boxes, cfg["blur_light_sigma"], cfg["blur_head_frac"], overlays,
                        len(detections) if self.tiled else None, base)
+            for m in self.modules:   # desenul propriu al modulelor (omul căzut, săgeata valului)
+                try:
+                    m.annotate(out)
+                except Exception:  # noqa: BLE001
+                    log.exception("camera %s: desenul modulului %s", self.id, m.name)
         return ft, out
 
 

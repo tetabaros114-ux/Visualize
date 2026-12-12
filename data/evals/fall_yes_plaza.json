@@ -1,0 +1,176 @@
+{
+ "id": "fall_yes_plaza",
+ "case": 5,
+ "camera_id": "cam_fall",
+ "title": "Căderi în piață",
+ "passed": true,
+ "summary": "Trei oameni cad pe rând și rămân la pământ; lângă unul dintre ei se oprește cineva. VISUALIZE dă alertă pentru fiecare om căzut și scade gravitatea când cineva îl ajută.",
+ "outputs": [
+  {
+   "label": "alerte de cădere",
+   "value": 3
+  },
+  {
+   "label": "alerta vine după",
+   "value": 3.0,
+   "unit": "s"
+  },
+  {
+   "label": "căderi cu cineva lângă om",
+   "value": 1
+  }
+ ],
+ "accuracy": [
+  {
+   "label": "căderi prinse",
+   "engine": 3,
+   "truth": 3
+  },
+  {
+   "label": "alarme false",
+   "value": 0
+  },
+  {
+   "label": "căderi cu cineva lângă om",
+   "engine": 1,
+   "truth": 1
+  },
+  {
+   "label": "„asistat” pus greșit",
+   "value": 0
+  },
+  {
+   "label": "timp la sol (s, în medie)",
+   "engine": 12.7,
+   "truth": 12.0
+  }
+ ],
+ "features": [
+  {
+   "id": "fall",
+   "label": "Alertă de cădere",
+   "active": true,
+   "passed": true,
+   "target": "3 din 3",
+   "result": "3 din 3, 0 alarme false"
+  }
+ ],
+ "note": "Alerta înseamnă „verificare de către om”, nu diagnostic. Într-o mulțime deasă un om căzut nu se vede: acolo urmărim densitatea și valul.",
+ "video": "/cazuri/fall_yes_plaza.mp4",
+ "video_info": {
+  "mb": 2.47,
+  "fps": 12.0,
+  "frames": 240,
+  "width": 1280,
+  "height": 720,
+  "duration_s": 20.0
+ },
+ "clip": {
+  "file": "data/sintetic/fall_yes_plaza/fall_yes_plaza.mp4",
+  "width": 1920,
+  "height": 1080,
+  "fps_file": 30.0,
+  "frames": 480,
+  "duration_file_s": 16.0,
+  "fps_scene": 24.0,
+  "duration_scene_s": 20.0,
+  "processed_frames": 240,
+  "processed_every": 2
+ },
+ "truth": {
+  "falls": 3,
+  "fallen": [
+   "K2",
+   "K3",
+   "K5"
+  ],
+  "on_ground_frames": {
+   "K3": 61,
+   "K2": 97,
+   "K5": 133
+  },
+  "getting_up_frames": {
+   "K3": 349,
+   "K2": 385,
+   "K5": 421
+  },
+  "on_ground_s": {
+   "K3": 12.0,
+   "K2": 12.0,
+   "K5": 12.0
+  },
+  "assisted": {
+   "K3": {
+    "by": "K1",
+    "from_s": 4.88,
+    "to_s": 14.46,
+    "assisted_from_s": 6.88
+   }
+  },
+  "low_postures_not_falls": [],
+  "people_in_low_postures": 0
+ },
+ "engine": {
+  "active": true,
+  "alerts": 3,
+  "threshold_s": 3.0,
+  "alerted_people": [
+   "K3",
+   "K2",
+   "K5"
+  ],
+  "alert_frames": [
+   131,
+   151,
+   205
+  ],
+  "horizontal_without_alert": 0,
+  "events": 22
+ },
+ "diff": {
+  "caught": [
+   {
+    "id": "K3",
+    "truth_down_frame": 61,
+    "alert_frame": 131,
+    "alert_delay_s": 2.92,
+    "engine_on_ground_s": 13.1,
+    "truth_on_ground_s": 12.0,
+    "assisted": true,
+    "assisted_from_s": 7.0
+   },
+   {
+    "id": "K2",
+    "truth_down_frame": 97,
+    "alert_frame": 151,
+    "alert_delay_s": 2.25,
+    "engine_on_ground_s": 12.8,
+    "truth_on_ground_s": 12.0,
+    "assisted": false,
+    "assisted_from_s": null
+   },
+   {
+    "id": "K5",
+    "truth_down_frame": 133,
+    "alert_frame": 205,
+    "alert_delay_s": 3.0,
+    "engine_on_ground_s": 12.2,
+    "truth_on_ground_s": 12.0,
+    "assisted": false,
+    "assisted_from_s": null
+   }
+  ],
+  "missed": [],
+  "false_alerts": 0,
+  "false_alert_people": [],
+  "assisted": {
+   "truth": [
+    "K3"
+   ],
+   "engine": [
+    "K3"
+   ]
+  }
+ },
+ "generated_at": 1797116670
+}

@@ -113,6 +113,8 @@ class Alerts:
                 while len(self._alerts) > MAX_ALERTS:
                     del self._alerts[next(iter(self._alerts))]
             a["last_ts"], a["events"], a["data"] = ts, a["events"] + 1, d
+            if not created and d.get("severity") in SEVERITY_LABEL:   # modulul a schimbat gravitatea (cădere asistată)
+                a["severity"] = d["severity"]
             is_entry = created or d.get("event") == "entry"
             if is_entry:
                 a["entries"], a["last_entry_ts"] = a["entries"] + 1, ts
