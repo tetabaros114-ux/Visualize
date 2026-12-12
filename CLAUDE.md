@@ -7,7 +7,7 @@
 > - **La prezentare NU avem voie cu demo live:** nici camera, nici scena cu benzi. Toate sursele sunt clipuri înregistrate, rulate în buclă **la viteză reală** (nu mai repede) și procesate în timp real, ca niște camere.
 > - Câte o cameră pe clip (în `config/cameras.json`):
 >   - `cam_queue_few`, `cam_queue_many` (toilets): `data/sintetic/toilets_queue_few|many`
->   - `cam_queue_real_short`, `cam_queue_real_long` (toilets): `data/coada/laziz_short|long.mp4`, coadă reală la un local, filmată din spate cu acordul managerului. **Oamenii se blurează automat în fluxul afișat** (`blur_people: "full"`: tot cadrul pixelat, cu chenarele peste; blurul doar pe chenare lasă la vedere pe cine ratează YOLO).
+>   - `cam_queue_demo` (toilets, zonele `cam_queue_real`): `data/coada/laziz_demo.mp4` (secundele 1180–1230 din filmarea brută), coada de la **ridicarea comenzii** la un local (oamenii au plătit și își așteaptă mâncarea), filmată din spate cu acordul managerului. Zona `queue` = unde așteaptă, `service_line` = pe unde pleacă cu comanda. Ritm mediu măsurat pe 34,8 min: 1,84 plecări/min (`default_served_per_min`). **Pe ecran apare doar timpul estimat (oameni / ritm); timpul măsurat direct nu se afișează** (în mulțimea densă track-urile se rup, median 2 s). **Oamenii se blurează automat în fluxul afișat** (`blur_people: "full"`: tot cadrul pixelat, cu chenarele peste; blurul doar pe chenare lasă la vedere pe cine ratează YOLO).
 >   - `cam_booth` (booth): `data/sintetic/booth_busy`
 >   - `cam_fall` (safety): `data/sintetic/fall_yes_plaza`
 >   - `cam_restricted` (safety): `data/sintetic/restricted_backstage`

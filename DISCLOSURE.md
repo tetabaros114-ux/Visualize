@@ -20,7 +20,7 @@ Se completează pe parcursul hackathonului.
 - CAUCAFall, Mendeley Data (CC BY 4.0) – dacă e folosit
 - Roboflow Universe: fallen-person-uhif8 (CC BY 4.0) – dacă e folosit
 - `data/sintetic/` (toilets_queue_few, toilets_queue_many, booth_busy, fall_yes_plaza, restricted_backstage): clipuri sintetice 3D, făcute de echipă înainte de eveniment, doar ca date de test, randate în Blender [Ștefan completează unealta]; conținut generat cu AI, marcat ca atare (Art. 9.2). Vin cu cifrele corecte pe cadru (`ground_truth_per_frame.json`, `events.csv`).
-- `data/coada/laziz_short.mp4`, `data/coada/laziz_long.mp4`: filmare proprie, coadă reală la un local, cu acordul managerului, filmată din spate, fețele nu sunt păstrate, oamenii sunt blurați în afișare.
+- `data/coada/laziz_demo.mp4` (50 s tăiate din filmarea brută, fără sunet și fără metadate): filmare proprie, coadă reală la un local, cu acordul managerului, filmată din spate, fețele nu sunt păstrate, oamenii sunt blurați în afișare.
 
 ## Instrumente AI
 - Claude Code (Anthropic): asistent de programare pentru engine și web

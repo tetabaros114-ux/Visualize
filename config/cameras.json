@@ -28,9 +28,9 @@
       "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă"
     },
     {
-      "id": "cam_queue_real_short",
-      "name": "Coadă reală la un local – scurtă",
-      "source": "data/coada/laziz_short.mp4",
+      "id": "cam_queue_demo",
+      "name": "Coadă reală la un local – ridicarea comenzii",
+      "source": "data/coada/laziz_demo.mp4",
       "zones": "cam_queue_real",
       "modules": [
         "toilets"
@@ -39,21 +39,8 @@
       "loop": true,
       "demo": true,
       "blur_people": "full",
-      "credit": "Filmare proprie, cu acordul localului"
-    },
-    {
-      "id": "cam_queue_real_long",
-      "name": "Coadă reală la un local – lungă",
-      "source": "data/coada/laziz_long.mp4",
-      "zones": "cam_queue_real",
-      "modules": [
-        "toilets"
-      ],
-      "start_s": 0,
-      "loop": true,
-      "demo": true,
-      "blur_people": "full",
-      "credit": "Filmare proprie, cu acordul localului"
+      "credit": "Filmare proprie, cu acordul localului",
+      "_doc": "Secundele 1180–1230 din filmarea brută (20 s de intrare + fereastra 20:00–20:30, 4 plecări). Pe ecran: timpul estimat (oameni / ritm); timpul măsurat direct NU se afișează (track-uri rupte în mulțimea densă)."
     },
     {
       "id": "cam_queue_real",
@@ -69,7 +56,7 @@
       "loop": false,
       "demo": false,
       "blur_people": "full",
-      "_doc": "Originalul 4K nu intră în proiect; cadrele se micșorează la 1080p, ca zonele să fie în pixelii clipurilor tăiate (laziz_short/long)."
+      "_doc": "Originalul 4K nu intră în proiect; cadrele se micșorează la 1080p, ca zonele să fie în pixelii lui laziz_demo.mp4. Folosit doar pentru desenat zone și analize."
     },
     {
       "id": "cam_booth",
