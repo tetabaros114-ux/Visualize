@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { REPLAY, REPLAY_BASE, replayCameras, replayRestart, replaySetBlur, replayStart } from "./replay";
 
 /** Adresa engine-ului pentru datele publice (/state, /cameras, /video, /blur, repornire, /ws):
  *  același domeniu ca site-ul, prin rewrite-urile din next.config.ts (/engine/...). Așa site-ul
- *  merge și printr-un link public (tunel) spre portul 3000. NEXT_PUBLIC_ENGINE_URL o înlocuiește. */
+ *  merge și printr-un link public (tunel) spre portul 3000. NEXT_PUBLIC_ENGINE_URL o înlocuiește.
+ *  În replay (NEXT_PUBLIC_REPLAY=1, fără engine): /replay, fișierele înregistrate (lib/replay.ts). */
 export function engineUrl(): string {
+  if (REPLAY) return REPLAY_BASE;
   return process.env.NEXT_PUBLIC_ENGINE_URL || "/engine";
 }
 
@@ -168,7 +171,18 @@ function stopPolling() {
 }
 
 function connect() {
-  if (socket || typeof window === "undefined") return;
+  if (typeof window === "undefined") return;
+  if (REPLAY) {
+    // fără engine: evenimentele înregistrate, redate în buclă, intră în același magazin
+    replayStart((events, connected) => {
+      const latest = events.length ? { ...store.latest } : store.latest;
+      for (const ev of events) latest[key(ev)] = ev;
+      store = { connected, latest };
+      emit();
+    });
+    return;
+  }
+  if (socket) return;
   let ws: WebSocket;
   try {
     ws = new WebSocket(wsUrl());
@@ -223,11 +237,11 @@ export function useCameras(refreshMs = 3000): CameraInfo[] {
   useEffect(() => {
     let alive = true;
     const load = () =>
-      fetch(engineUrl() + "/cameras")
-        .then((r) => r.json())
+      (REPLAY ? replayCameras() : fetch(engineUrl() + "/cameras").then((r) => r.json() as Promise<CameraInfo[]>))
         .then((c) => alive && setCams(c))
         .catch(() => alive && setCams([]));
     load();
+    if (REPLAY) return () => void (alive = false); // lista înregistrată nu se schimbă
     const t = setInterval(load, refreshMs);
     return () => {
       alive = false;
@@ -238,11 +252,19 @@ export function useCameras(refreshMs = 3000): CameraInfo[] {
 }
 
 export function restartCamera(id: string) {
+  if (REPLAY) {
+    replayRestart(id); // redarea camerei pornește de la început
+    return Promise.resolve(new Response(null, { status: 200 }));
+  }
   return fetch(`${engineUrl()}/cameras/${id}/restart`, { method: "POST" });
 }
 
 /** Comutatorul „Blur”: pornește / oprește blurul pe toate camerele cu oameni reali. */
 export function setBlur(on: boolean) {
+  if (REPLAY) {
+    replaySetBlur(on);
+    return Promise.resolve(new Response(null, { status: 200 }));
+  }
   return fetch(`${engineUrl()}/blur`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
