@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { Activity, ArrowRight, Cctv, EyeOff, ScanEye, ShieldCheck, VideoOff } from "@/components/icons";
-import { EngineLive, ExperienceCards, LiveBand } from "@/components/StartLive";
-import { BTN_PRIMARY, BTN_SECONDARY_L, BTN_SIZE, CARD_L, CONTAINER, LABEL } from "@/components/styles";
+import { EngineLive, ExperienceCards } from "@/components/StartLive";
+import StartScreen from "@/components/StartScreen";
+import { CARD_L, CONTAINER } from "@/components/styles";
+import "./start.css";
 
 /* Pagina de start, în stilul designului v3 al lui Flo (ca platforma): luminoasă, Electric Blue ca singur
-   accent, carduri albe cu bordura #EAEAEE. Antetul duce direct la paginile platformei, cu aceleași nume
-   ca în meniul ei; apoi fraza principală, cele 3 cifre live, cele 3 publicuri și cum funcționează. */
+   accent. Sub antet: sloganul centrat, două butoane și ecranul platformei, live, peste pete albastre în
+   mișcare (doar aici, nu și în platformă); apoi cele 3 publicuri și cum funcționează. Fără etichete mici
+   deasupra titlurilor. Animațiile și distanțele: app/start.css. */
 
 const LINKS = [
   { href: "/ops", label: "Festival" },
@@ -25,6 +28,22 @@ const PRIVACY = [
   { Icon: VideoOff, text: "Fără video salvat" },
   { Icon: ShieldCheck, text: "Doar cifre pe ecranele publice" },
 ];
+
+/* Sloganul, pe două rânduri; fiecare cuvânt apare pe rând (st-word). */
+const TITLE = [
+  ["Vedem", "ce"],
+  ["nu", "se", "vede."],
+];
+
+/* Petele albastre de sub antet: culoarea, mărimea, locul, opacitatea și drumul fiecăreia. */
+const BLOBS = [
+  { "--c": "var(--electric)", "--o": 0.42, "--a": "st-drift-a 19s", width: 560, height: 560, left: "-8%", top: "-14%" },
+  { "--c": "var(--arctic)", "--o": 0.9, "--a": "st-drift-b 23s", width: 640, height: 640, right: "-10%", top: "-6%" },
+  { "--c": "var(--electric)", "--o": 0.22, "--a": "st-drift-c 17s reverse", width: 720, height: 420, left: "28%", top: "4%" },
+  { "--c": "var(--glacier)", "--o": 1, "--a": "st-drift-c 27s", width: 960, height: 640, left: "18%", top: "34%" },
+  { "--c": "var(--electric)", "--o": 0.34, "--a": "st-drift-a 21s reverse", width: 560, height: 560, right: "2%", top: "50%" },
+  { "--c": "var(--arctic)", "--o": 0.75, "--a": "st-drift-b 25s reverse", width: 520, height: 520, left: "0%", top: "58%" },
+] as unknown as React.CSSProperties[];
 
 const Circle = ({ children }: { children: React.ReactNode }) => (
   <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full border border-o-line bg-polar text-graphite">
@@ -57,39 +76,50 @@ export default function StartPage() {
             <span className="hidden sm:inline-flex">
               <EngineLive />
             </span>
-            <Link href="/ops" className={`${BTN_PRIMARY} ${BTN_SIZE.md}`}>
+            <Link href="/ops" className="st-btn st-btn-p sm">
               Deschide platforma
             </Link>
           </div>
         </div>
       </header>
 
-      <div className={`${CONTAINER} flex flex-col gap-12 pb-16 pt-12 md:gap-16 md:pt-16`}>
-        <section aria-labelledby="titlu" className="max-w-[880px]">
-          <p className={`${LABEL} text-o-text-3`}>Analiză video pentru festivaluri</p>
-          <h1 id="titlu" className="mt-4 text-balance text-32 font-semibold tracking-[-0.03em] sm:text-48 lg:text-64 lg:leading-[1.05]">
-            Camerele văd tot. <span className="text-o-text-3">VISUALIZE se uită în locul oamenilor.</span>
+      <section aria-labelledby="titlu" className="st-hero">
+        <div aria-hidden className="st-blobs">
+          {BLOBS.map((b, i) => (
+            <span key={i} className="st-blob" style={b} />
+          ))}
+        </div>
+        <div className={`${CONTAINER} flex flex-col items-center pb-16 pt-12 text-center md:pt-16`}>
+          <h1 id="titlu" className="text-48 font-semibold tracking-[-0.045em] text-graphite sm:text-72 lg:text-[96px] lg:leading-[96px]">
+            {TITLE.map((line, l) => (
+              <span key={l} className="block">
+                {line.map((w, i) => (
+                  <span key={w} className="st-word" style={{ "--i": l * 2 + i } as React.CSSProperties}>
+                    {w}
+                    {i < line.length - 1 && "\u00a0"}
+                  </span>
+                ))}
+              </span>
+            ))}
           </h1>
-          <p className="mt-6 max-w-[640px] text-pretty text-16 text-o-text-2 sm:text-[18px] sm:leading-[1.55]">
-            Din fluxurile camerelor, în timp real: cât se așteaptă la cozi, cât de aglomerat e la scenă și câți se opresc la standuri. Fără
-            fețe și fără video salvat, doar cifre.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-2">
-            <Link href="/ops" className={`${BTN_PRIMARY} ${BTN_SIZE.lg} w-full sm:w-auto`}>
-              Deschide platforma <ArrowRight size={16} strokeWidth={1.75} />
+          <div className="st-in mt-8 flex w-full flex-col justify-center gap-4 sm:w-auto sm:flex-row" style={{ "--d": "420ms" } as React.CSSProperties}>
+            <Link href="/ops" className="st-btn st-btn-p shine">
+              Deschide platforma <ArrowRight size={16} strokeWidth={2} className="st-arrow" />
             </Link>
-            <Link href="/ajutor" className={`${BTN_SECONDARY_L} ${BTN_SIZE.lg} w-full sm:w-auto`}>
+            <Link href="/ajutor" className="st-btn st-btn-s">
               Cum funcționează
             </Link>
           </div>
-        </section>
+          <div className="mt-12 w-full">
+            <StartScreen />
+          </div>
+        </div>
+      </section>
 
-        <LiveBand />
-
+      <div className={`${CONTAINER} flex flex-col gap-12 pb-16 md:gap-16`}>
         <section id="experiente" aria-labelledby="experiente-titlu" className="flex scroll-mt-8 flex-col gap-6">
           <div className="max-w-[640px]">
-            <p className={`${LABEL} text-o-text-3`}>Trei publicuri</p>
-            <h2 id="experiente-titlu" className="mt-2 text-balance text-24 font-semibold tracking-[-0.02em] sm:text-32">
+            <h2 id="experiente-titlu" className="text-balance text-24 font-semibold tracking-[-0.02em] sm:text-32">
               Aceleași camere, trei feluri de a le folosi.
             </h2>
           </div>
@@ -98,8 +128,7 @@ export default function StartPage() {
 
         <section aria-labelledby="cum" className="grid gap-6 lg:grid-cols-[1fr_2fr]">
           <div>
-            <p className={`${LABEL} text-o-text-3`}>Cum funcționează</p>
-            <h2 id="cum" className="mt-2 text-balance text-24 font-semibold tracking-[-0.02em] sm:text-32">
+            <h2 id="cum" className="text-balance text-24 font-semibold tracking-[-0.02em] sm:text-32">
               De la cameră la cifre, în timp real.
             </h2>
             <Link href="/ajutor" className="mt-4 inline-flex items-center gap-2 text-[13px] font-semibold text-electric hover:underline hover:underline-offset-4">
