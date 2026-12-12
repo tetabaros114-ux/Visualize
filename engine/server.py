@@ -13,11 +13,23 @@ Endpoint-uri:
     GET  /video/{id}                 MJPEG cu chenare, ID-uri și zone
     GET  /state                      ultima valoare pentru fiecare (modul, cameră, zonă)
     WS   /ws                         toate evenimentele, pe măsură ce apar
+    GET  /ops/capture/{id}           captura unei alerte (doar pentru ecranul de siguranță, vezi mai jos)
     GET  /frame/{id}?t=secunda       un cadru JPEG din clipul camerei (pentru desenat zone)
     GET  /zones/{id}                 zonele camerei (config/zones/<id>.json)
     POST /zones/{id}                 salvează zonele (din pagina web /tools/zones)
+
+Cine are voie la ce:
+    - public (oricine ajunge la port): /cameras, /blur, /video, /state, /ws. Pe /state și /ws nu
+      pleacă niciodată capturile alertelor: `bus` scoate câmpul `snapshot` și lasă `snapshot_id`;
+    - doar de pe acest calculator: /frame și /zones (uneltele din /tools, cu cadre neblurate și
+      scriere în config/);
+    - /ops/capture: de pe acest calculator sau cu antetul `X-Ops-Key` egal cu variabila de mediu
+      VIS_OPS_KEY (dacă e setată), pentru un ecran de siguranță de pe alt calculator.
 """
 import asyncio
+import base64
+import binascii
+import hmac
 import json
 import logging
 import os
@@ -27,7 +39,9 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import cv2
-from fastapi import Body, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from urllib.parse import urlsplit
+
+from fastapi import Body, Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 
@@ -68,6 +82,52 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="VISUALIZE engine", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+
+# ---------------------------------------------------------------- cine are voie
+LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+
+
+def _own_hosts(request: Request) -> set[str]:
+    """Numele sub care e „acest calculator” pentru conexiunea asta: loopback și adresa pe care a
+    fost primită conexiunea (Mac-ul care își deschide propriul IP din rețea)."""
+    server = request.scope.get("server")
+    return LOOPBACK | ({server[0]} if server and server[0] else set())
+
+
+def _is_local(request: Request) -> bool:
+    """Cererea vine de pe calculatorul pe care rulează engine-ul și din interfața noastră:
+      - adresa clientului (a conexiunii TCP, nu un antet) e loopback sau chiar adresa pe care a
+        fost primită conexiunea;
+      - `Host` e un nume al acestui calculator (nu un domeniu străin care arată spre el);
+      - dacă browserul spune de unde vine cererea (`Origin`, `Sec-Fetch-Site`), e o pagină servită
+        tot de aici, nu un site deschis întâmplător în același browser."""
+    client = request.client
+    own = _own_hosts(request)
+    if client is None or client.host not in own:
+        return False
+    host = urlsplit("//" + request.headers.get("host", "")).hostname
+    if host not in own:
+        return False
+    origin = request.headers.get("origin")
+    if origin and urlsplit(origin).hostname not in own:
+        return False
+    return request.headers.get("sec-fetch-site") != "cross-site"
+
+
+def require_local(request: Request):
+    """Uneltele (/tools/*: cadre neblurate, scriere în config/) merg doar de pe acest calculator."""
+    if not _is_local(request):
+        raise HTTPException(403, "doar de pe calculatorul pe care rulează VISUALIZE (http://localhost:3000)")
+
+
+def require_ops(request: Request):
+    """Capturile alertelor: doar ecranul de siguranță (acest calculator, sau cheia VIS_OPS_KEY)."""
+    key, sent = os.environ.get("VIS_OPS_KEY", ""), request.headers.get("x-ops-key", "")
+    if key and sent and hmac.compare_digest(key.encode(), sent.encode()):
+        return
+    if not _is_local(request):
+        raise HTTPException(403, "capturile alertelor se văd doar pe ecranul de siguranță")
 
 
 def _pipeline(camera_id: str) -> CameraPipeline:
@@ -122,6 +182,24 @@ def state():
     return bus.snapshot()
 
 
+@app.get("/ops/capture/{capture_id}", dependencies=[Depends(require_ops)])
+def ops_capture(capture_id: str):
+    """Captura unei alerte, după `snapshot_id` din eveniment. Stă doar în memorie; nu ajunge pe
+    /state sau /ws. O imagine `data:<tip>;base64,...` e trimisă ca imagine, orice altceva ca JSON."""
+    snap = bus.capture(capture_id)
+    if snap is None:
+        raise HTTPException(404, "captura nu mai e în memorie")
+    if isinstance(snap, str) and snap.startswith("data:") and ";base64," in snap:
+        head, b64 = snap.split(";base64,", 1)
+        try:
+            return Response(base64.b64decode(b64, validate=True), media_type=head[5:] or "image/jpeg",
+                            headers={"Cache-Control": "no-store"})
+        except (binascii.Error, ValueError):
+            pass
+    return Response(json.dumps({"snapshot": snap}), media_type="application/json",
+                    headers={"Cache-Control": "no-store"})
+
+
 @app.get("/video/{camera_id}")
 async def video(camera_id: str):
     p = _pipeline(camera_id)
@@ -157,7 +235,6 @@ async def ws(websocket: WebSocket):
 
 # ---------------------------------------------------------------- unealta de zone
 ZONE_TYPES = {"area", "queue", "service_line", "restricted", "corridor", "front", "inside", "crowd", "exclude"}
-LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 LINE_TYPES = {"service_line", "entry", "boundary", "count"}
 DIRECTIONS = {"up", "down", "left", "right"}
 CAMERA_ID_RE = re.compile(r"^[a-z0-9_]{1,64}$")
@@ -234,11 +311,11 @@ def _blur_like_stream(img, cfg: dict, light: float | None = None):
     return img, "boxes"
 
 
-@app.get("/frame/{camera_id}")
+@app.get("/frame/{camera_id}", dependencies=[Depends(require_local)])
 def frame(camera_id: str, request: Request, t: float = 0.0, raw: bool = False, light: float | None = None,
           stream: bool = False):
-    """Un cadru din clipul camerei, la secunda t. Cadrul stă doar în memorie (nu se scrie pe disc,
-    `Cache-Control: no-store`).
+    """Un cadru din clipul camerei, la secunda t. Doar pentru cereri de pe acest calculator
+    (`require_local`). Cadrul stă doar în memorie (nu se scrie pe disc, `Cache-Control: no-store`).
       - ca în fluxul afișat: neblurat, dacă comutatorul „Blur” al camerei e oprit (implicit);
       - cu „Blur” pornit: blurat; `raw=1` îl dă totuși neblurat pentru unealta de zone, doar
         pentru cereri de pe acest calculator (localhost);
@@ -252,7 +329,7 @@ def frame(camera_id: str, request: Request, t: float = 0.0, raw: bool = False, l
     if cfg.get("blur_people"):
         p = PIPELINES.get(cfg["id"])
         blur_on = p.blur_on if p is not None else bool(cfg.get("blur_on"))
-        local = request.client is not None and request.client.host in LOOPBACK
+        local = _is_local(request)
         # blurat dacă se cere o previzualizare a blurului (light=) sau dacă comutatorul „Blur” e pornit
         if light is not None or (blur_on and not (raw and local)):
             img, blurred = _blur_like_stream(img, cfg, light)
@@ -277,7 +354,7 @@ def _zones_path(camera_id: str) -> Path:
     return CONFIG / "zones" / f"{camera_id}.json"
 
 
-@app.get("/zones/{camera_id}")
+@app.get("/zones/{camera_id}", dependencies=[Depends(require_local)])
 def get_zones(camera_id: str):
     path = _zones_path(camera_id)
     if not path.exists():
@@ -291,7 +368,7 @@ def _point(p):
     return [round(float(p[0]), 1), round(float(p[1]), 1)]
 
 
-@app.post("/zones/{camera_id}")
+@app.post("/zones/{camera_id}", dependencies=[Depends(require_local)])
 def save_zones(camera_id: str, body: dict = Body(...)):
     path = _zones_path(camera_id)
     try:

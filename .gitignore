@@ -3,6 +3,24 @@ data/**/*.mp4
 data/**/*.mpg
 data/**/*.webm
 models/*.pt
+# ...nici din alt folder și nici în alte formate (filmarea brută e .MOV)
+*.mp4
+*.mov
+*.MOV
+*.mpg
+*.webm
+*.avi
+*.mkv
+*.pt
+*.onnx
+
+# Chei și setări locale: niciodată în git
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude/settings.local.json
 
 # Python
 .venv/

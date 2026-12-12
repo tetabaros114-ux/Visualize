@@ -40,6 +40,7 @@ Se completează pe parcursul hackathonului.
 - 12 dec: modulul `crowd` (densitate), detectorul pe bucăți (`TiledPersonDetector`), calibrarea solului și suprafața zonei pentru `cam_crowd` (măsurate de Claude Code pe cadre din clipul public Shibuya Crossing, Wikimedia Commons, CC BY-SA 4.0), `engine/tools/eval_crowd.py`, ecranul `/ops` și densitatea din `/fan` au fost generate cu Claude Code. Zona `C1` e o propunere a lui Claude Code, de verificat de Ștefan.
 - 12 dec: pagina de start și bara RoleBar au fost generate cu Claude Code.
 - 12 dec: `engine/tools/exp_queue_count.py` (experimentul cu variantele de numărare a oamenilor la coadă, comparate cu numărătoarea de mână a lui Luca) și memoria scurtă din `engine/modules/toilets.py` (`people_memory_s`) au fost generate cu Claude Code.
+- 12 dec: verificarea de securitate a fost făcută cu Claude Code: capturile alertelor scoase din `/state` și `/ws` (`engine/bus.py`), uneltele limitate la calculatorul local și `/ops/capture` (`engine/server.py`), `web/proxy.ts`, `engine/tests/test_security.py` și completările din `.gitignore`.
 - (de completat pe parcurs)
 
 ## Filmări cu oameni
