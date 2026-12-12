@@ -22,8 +22,8 @@
 .st-blob {
   position: absolute;
   border-radius: 9999px;
-  background: radial-gradient(closest-side, var(--c), transparent);
-  filter: blur(48px);
+  background: radial-gradient(closest-side, var(--c) var(--core, 30%), transparent);
+  filter: blur(44px);
   opacity: var(--o);
   will-change: transform;
   animation: var(--a) ease-in-out infinite alternate;
@@ -76,21 +76,27 @@
    --d întârzierea intrării, --cd începutul animației care se repetă. Partea din afara ecranului e tăiată
    de .st-hero (overflow-x: clip). */
 .st-peek {
-  --w: clamp(190px, min(32vw, 44svh), 500px);
+  --w: clamp(200px, min(33vw, 50svh), 620px);
   position: absolute;
   top: calc(var(--y) - var(--w) * 0.4);
   width: var(--w);
   pointer-events: none;
   animation: st-peek-in 1300ms var(--d) cubic-bezier(0.25, 0.8, 0.3, 1) both;
 }
-/* stânga sus (deasupra titlului), dreapta jos (sub butoane): rămân în spațiul gol la orice lățime;
-   din fiecare se vede cam trei sferturi */
-.st-peek.l { left: calc(var(--w) * -0.24); --y: 22svh; --r: 14deg; --s: -1; --d: 150ms; --cd: 1250ms; }
-.st-peek.r { right: calc(var(--w) * -0.24); --y: 74svh; --r: -14deg; --s: 1; --d: 320ms; --cd: 1420ms; }
+/* stânga sus (deasupra titlului), dreapta jos (lângă butoane): rămân în spațiul gol la orice lățime;
+   din fiecare se vede cam 84%, restul iese din ecran */
+.st-peek.l { left: calc(var(--w) * -0.16); --y: 23svh; --r: 10deg; --s: -1; --d: 150ms; --cd: 1250ms; }
+.st-peek.r { right: calc(var(--w) * -0.16); --y: 69svh; --r: -10deg; --s: 1; --d: 320ms; --cd: 1420ms; }
+@media (max-width: 1300px) {
+  .st-peek { --w: min(30vw, 50svh); }
+}
 @media (max-width: 1100px) {
-  .st-peek { --w: clamp(190px, min(28vw, 36svh), 500px); }
+  .st-peek { --w: clamp(190px, min(40vw, 34svh), 500px); }
   .st-peek.l { --y: 22svh; }
   .st-peek.r { --y: 76svh; }
+}
+@media (max-width: 640px) {
+  .st-peek { --w: min(62vw, 30svh); }
 }
 .st-bob {
   will-change: transform;
@@ -98,6 +104,9 @@
 }
 .st-peek.r .st-bob { animation-delay: -3.5s; }
 .st-face { display: block; width: 100%; height: auto; overflow: visible; }
+.st-bob { pointer-events: auto; }
+.st-blink { transform-origin: 50% 50%; }
+.st-bob:hover .st-blink { animation: st-blink 640ms ease-in-out; }
 .st-face g { transform-box: fill-box; }
 .st-eye { transform-origin: 50% 100%; }
 .st-spin,
@@ -164,6 +173,12 @@
   25.8% { transform: translate(0, -16px) scale(0.96, 1.05); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
   28.2% { transform: translate(0, 2px) scale(1.03, 0.97); animation-timing-function: ease-out; }
   30%, 100% { transform: none; }
+}
+/* clipitul: ochii se strâng pe verticală, de două ori */
+@keyframes st-blink {
+  0%, 36%, 100% { transform: none; }
+  16%, 54% { transform: scale(1.08, 0.06); }
+  72% { transform: none; }
 }
 @keyframes st-glint {
   0%, 31% { transform: translateX(-260px); }
@@ -317,7 +332,8 @@
   .st-peek,
   .st-bob,
   .st-face g,
-  .st-glint { animation: none !important; }
+  .st-glint,
+  .st-bob:hover .st-blink { animation: none !important; }
   .st-peek { transform: rotate(var(--r)); }
   .st-tilt { transform: none !important; }
   .st-veil { display: none; }

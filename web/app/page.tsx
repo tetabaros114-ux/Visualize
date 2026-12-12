@@ -33,12 +33,12 @@ const TITLE = ["Vedem", "ce", "nu", "se", "vede"];
 /* Petele albastre: culoarea, mărimea, locul, opacitatea și drumul fiecăreia (procentele sunt din
    înălțimea zonei de sus: titlul pe un ecran întreg + ecranul platformei). */
 const BLOBS = [
-  { "--c": "var(--electric)", "--o": 0.42, "--a": "st-drift-a 19s", width: 560, height: 560, left: "-8%", top: "-6%" },
-  { "--c": "var(--arctic)", "--o": 0.9, "--a": "st-drift-b 23s", width: 640, height: 640, right: "-10%", top: "-2%" },
-  { "--c": "var(--electric)", "--o": 0.22, "--a": "st-drift-c 17s reverse", width: 720, height: 420, left: "28%", top: "14%" },
-  { "--c": "var(--glacier)", "--o": 1, "--a": "st-drift-c 27s", width: 960, height: 640, left: "18%", top: "42%" },
-  { "--c": "var(--electric)", "--o": 0.34, "--a": "st-drift-a 21s reverse", width: 560, height: 560, right: "2%", top: "52%" },
-  { "--c": "var(--arctic)", "--o": 0.75, "--a": "st-drift-b 25s reverse", width: 520, height: 520, left: "0%", top: "60%" },
+  { "--c": "var(--electric)", "--o": 0.62, "--a": "st-drift-a 19s", width: 660, height: 660, left: "-8%", top: "-6%" },
+  { "--c": "var(--arctic)", "--o": 1, "--a": "st-drift-b 23s", width: 740, height: 740, right: "-10%", top: "-4%" },
+  { "--c": "var(--electric)", "--o": 0.36, "--a": "st-drift-c 17s reverse", width: 860, height: 500, left: "26%", top: "12%" },
+  { "--c": "var(--glacier)", "--o": 1, "--a": "st-drift-c 27s", width: 1080, height: 720, left: "16%", top: "40%" },
+  { "--c": "var(--electric)", "--o": 0.52, "--a": "st-drift-a 21s reverse", width: 660, height: 660, right: "0%", top: "50%" },
+  { "--c": "var(--arctic)", "--o": 1, "--a": "st-drift-b 25s reverse", width: 620, height: 620, left: "-2%", top: "58%" },
 ] as unknown as React.CSSProperties[];
 
 export default function StartPage() {
@@ -51,7 +51,8 @@ export default function StartPage() {
           ))}
         </div>
 
-        {/* fețele metalice mari din brand, care ies de după marginile ecranului, în stânga și în dreapta */}
+        {/* fețele metalice mari din brand, care ies de după marginile ecranului, în stânga și în dreapta;
+            secțiunea cu titlul lasă mouse-ul să treacă spre ele (clipesc la hover) */}
         <div aria-hidden className="st-peek l">
           <div className="st-bob">
             <MetalSmiley id="l" />
@@ -92,7 +93,7 @@ export default function StartPage() {
         </header>
 
         {/* Titlul și butoanele, împreună, stau exact în centrul ecranului. */}
-        <section aria-labelledby="titlu" className={`${CONTAINER} relative z-[1] flex min-h-[100svh] flex-col items-center justify-center text-center`}>
+        <section aria-labelledby="titlu" className={`${CONTAINER} pointer-events-none relative z-[1] flex min-h-[100svh] flex-col items-center justify-center text-center *:pointer-events-auto`}>
           <h1 id="titlu" className="st-h1 font-semibold text-graphite">
             {TITLE.map((w, i) => (
               <Fragment key={w}>

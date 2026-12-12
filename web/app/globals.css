@@ -182,3 +182,7 @@ html[data-status="blue"] .sq.sm.green { background: #a9d6e8; }
 @media (prefers-reduced-motion: reduce) {
   .sq.ping::after { animation: none; }
 }
+
+/* Nota „Date înregistrate din motorul VISUALIZE”, pusă de lib/replay.ts deasupra paginii în versiunea
+   publicată: ascunsă la cererea echipei (că sunt clipuri înregistrate scrie în subsolul paginii de start). */
+#vz-replay-note { display: none !important; }

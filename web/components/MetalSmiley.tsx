@@ -4,7 +4,8 @@
    grupul, deci lumina și grosimea stau pe loc cât ochii se mișcă.
    Pe pagina de start sunt două, mari, care ies de după marginile ecranului (start.css, st-peek): intră în
    ecran, apoi, la fiecare 6 s, singure: ochii se ridică și se rotesc o dată cât gura sare, apoi ochii sar
-   înapoi și refac fața; după asta trece un reflex peste metal. Fără animații cu prefers-reduced-motion. */
+   înapoi și refac fața; după asta trece un reflex peste metal. La hover, ochii clipesc de două ori.
+   Fără animații cu prefers-reduced-motion. */
 
 const EYE_L =
   "M106.402 147.696C134.932 186.844 134.408 215.851 115.821 247.513C91.6693 184.44 68.7782 149.511 8.45826 118.456C50.1918 115.506 71.6655 105.341 90.4941 75.5269C87.8103 105.249 89.2355 121.407 106.402 147.696ZM212.784 135.257C171.051 138.207 149.577 148.372 130.748 178.186C133.432 148.464 132.007 132.306 114.84 106.017C86.3101 66.8684 86.8339 37.862 105.421 6.19985C129.573 69.2726 152.464 104.202 212.784 135.257Z";
@@ -86,12 +87,16 @@ export default function MetalSmiley({ id }: { id: string }) {
       <g filter={`url(#${fx})`}>
         <g className="st-eye l">
           <g className="st-spin l">
-            <path d={EYE_L} fill={`url(#${metal})`} />
+            <g className="st-blink">
+              <path d={EYE_L} fill={`url(#${metal})`} />
+            </g>
           </g>
         </g>
         <g className="st-eye r">
           <g className="st-spin r">
-            <path d={EYE_R} fill={`url(#${metal})`} />
+            <g className="st-blink">
+              <path d={EYE_R} fill={`url(#${metal})`} />
+            </g>
           </g>
         </g>
         <g className="st-mouth">
