@@ -492,6 +492,13 @@
   .org *, .org *::before, .org *::after { animation: none !important; transition: none !important; }
 }
 
+/* În replay, nota „Date înregistrate din motorul VISUALIZE” (lib/replay.ts, #vz-replay-note) stă deasupra
+   cadrului: cadrul ocupă doar restul ecranului, ca meniul să nu fie tăiat jos. */
+@media screen {
+  body:has(> #vz-replay-note):has(> .org) { height: 100dvh; overflow: hidden; }
+  body:has(> #vz-replay-note) > .org { height: auto; flex: 1 1 0; min-height: 0; }
+}
+
 /* ============ PAGINA AJUTOR ============ */
 .org .tbl td.hp-about { white-space: normal; padding-top: 12px; padding-bottom: 12px; line-height: 1.45; }
 .org .hp-row:hover td { background: #fafbfc; }
