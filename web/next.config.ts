@@ -6,7 +6,12 @@ import type { NextConfig } from "next";
    sunt aici: rămân doar pentru acest calculator, direct pe portul engine-ului (vezi proxy.ts). */
 const ENGINE = process.env.ENGINE_URL ?? "http://127.0.0.1:8000";
 
-const nextConfig: NextConfig = {
+/* Versiunea „replay” (NEXT_PUBLIC_REPLAY=1, construită cu web/scripts/build-replay.sh): site static,
+   fără engine și fără server; datele vin din public/replay/ (lib/replay.ts). Exportul static nu are
+   rewrite-uri și nu merge cu Cache Components / Partial Prefetching. */
+const REPLAY = process.env.NEXT_PUBLIC_REPLAY === "1";
+
+const liveConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
@@ -22,6 +27,10 @@ const nextConfig: NextConfig = {
       { source: "/engine/ws", destination: `${ENGINE}/ws` }, // și WebSocket-ul trece prin rewrite
     ];
   },
+};
+
+const nextConfig: NextConfig = {
+  ...(REPLAY ? { output: "export" } : liveConfig),
   turbopack: {
     rules: {
       "*.css": {
