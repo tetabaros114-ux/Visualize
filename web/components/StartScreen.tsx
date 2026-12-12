@@ -6,8 +6,8 @@ import { ArrowRight } from "@/components/icons";
 import { ORG_PAGES, type PageId } from "@/components/org/pages";
 import { EngineLive } from "@/components/StartLive";
 
-/* Ecranul de pe pagina de start: platforma adevărată (/ops), live, într-un iframe micșorat. Stă înclinat
-   și se îndreaptă pe măsură ce dai scroll (--p de la 0 la 1, în app/start.css). Arată pe rând paginile
+/* Ecranul de pe pagina de start: platforma adevărată (/ops), live, într-un iframe micșorat. Stă aplecat
+   pe față și se îndreaptă pe măsură ce dai scroll (--p de la 0 la 1, în app/start.css). Arată pe rând paginile
    platformei (o secvență: Acasă → Mulțime → Toalete → Standuri), prin linkurile din meniul ei, fără să
    reîncarce pagina; secvența stă pe loc cât ții mouse-ul pe ecran sau cât ecranul nu se vede.
    Fără Camere: acolo e și clipul cu oameni reali. */
@@ -46,7 +46,7 @@ export default function StartScreen() {
       const vh = window.innerHeight;
       const top = el.getBoundingClientRect().top;
       const start = Math.min(top + window.scrollY, vh * 0.85);
-      const end = Math.min(vh * 0.12, start - 1);
+      const end = Math.min(vh * 0.2, start - 1);
       const p = Math.min(1, Math.max(0, (start - top) / (start - end)));
       el.style.setProperty("--p", p.toFixed(3));
     };

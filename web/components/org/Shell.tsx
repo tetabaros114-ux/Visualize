@@ -30,7 +30,7 @@ import { anim, camStatus, fmt1, useOrg, type Zone } from "@/lib/org";
 import { PREF, usePref } from "@/lib/prefs";
 import { AlertsColumn } from "./AlertsPanel";
 import { Avatar, Dot, InfoButton, Seg } from "./bits";
-import { HELP, ORG_PAGES, ROLES, type Page, type PageId } from "./pages";
+import { HELP, ORG_PAGES, type Page, type PageId } from "./pages";
 
 /* Cadrul comun al site-ului (design v3 al lui Flo): meniul din stânga, bara de sus și coloana
    „Alerte active” din dreapta (doar pe paginile festivalului, în afară de Alerte și Ajutor).
@@ -48,7 +48,7 @@ export const zoneIcon = (z: Pick<Zone, "kind" | "type">): Icon =>
   z.kind === "food" ? Utensils : z.kind === "toilets" ? Toilet : z.type === "crowd" ? Music : Users;
 
 const zoneHref = (z: Zone) => (z.type === "crowd" ? "/ops/multime" : z.kind === "toilets" ? "/ops/toalete" : `/ops/camere?cam=${z.camera_id}`);
-const zoneValue = (z: Zone) => (z.unit === "min" ? `${z.value} min` : `${z.ge ? "≥ " : ""}${z.value}`);
+const zoneValue = (z: Zone) => `${z.ge ? "≥ " : ""}${z.value}${z.unit === "min" ? " min" : ""}`;
 
 /* ---------- Setări: culorile de stare, sunetul, blurul, repornirea demo-ului ---------- */
 async function restartAll(): Promise<{ ok: number; total: number }> {
@@ -158,13 +158,26 @@ function Sidebar({ active, collapsed, onCollapse, onNavigate }: { active: PageId
         </button>
       </div>
 
-      <div className="acct" {...anim(1)} title="Contul organizatorului">
-        <Avatar />
-        <span className="em">Organizator</span>
-        <span className="ud" aria-hidden>
-          <ChevronsUpDown size={14} strokeWidth={1.75} />
-        </span>
-      </div>
+      {(load != null || avgFps != null) && (
+        <div className="card sys top" {...anim(1)}>
+          <div className="row">
+            <b>Procesare live</b>
+            <span className="sp" />
+            <span className="t2 s12 fw5">{load != null ? `${load}%` : `${fmt1(avgFps!)} cadre/s`}</span>
+          </div>
+          {load != null ? (
+            <div className="ticks" role="img" aria-label={`Procesarea merge la ${load}% din ritmul țintă`} title="Cadrele pe secundă reale față de ținta fiecărei camere (media pe camerele pornite)">
+              {Array.from({ length: 32 }, (_, i) => (
+                <i key={i} className={i < Math.round((load / 100) * 32) ? "on" : ""} />
+              ))}
+            </div>
+          ) : (
+            <span className="t3 s12">
+              {running.length} {running.length === 1 ? "cameră analizată" : "camere analizate"} în timp real
+            </span>
+          )}
+        </div>
+      )}
 
       <nav className="nav main-nav" aria-label="Paginile" {...anim(2)}>
         {ORG_PAGES.map(({ id, href, label, Icon: I }) => (
@@ -227,26 +240,13 @@ function Sidebar({ active, collapsed, onCollapse, onNavigate }: { active: PageId
 
       {settings && <SettingsPanel />}
 
-      {(load != null || avgFps != null) && (
-        <div className="card sys" {...anim(5)}>
-          <div className="row">
-            <b>Procesare live</b>
-            <span className="sp" />
-            <span className="t2 s12 fw5">{load != null ? `${load}%` : `${fmt1(avgFps!)} cadre/s`}</span>
-          </div>
-          {load != null ? (
-            <div className="ticks" role="img" aria-label={`Procesarea merge la ${load}% din ritmul țintă`} title="Cadrele pe secundă reale față de ținta fiecărei camere (media pe camerele pornite)">
-              {Array.from({ length: 32 }, (_, i) => (
-                <i key={i} className={i < Math.round((load / 100) * 32) ? "on" : ""} />
-              ))}
-            </div>
-          ) : (
-            <span className="t3 s12">
-              {running.length} {running.length === 1 ? "cameră analizată" : "camere analizate"} în timp real
-            </span>
-          )}
-        </div>
-      )}
+      <div className="acct" {...anim(5)} title="Contul organizatorului">
+        <Avatar />
+        <span className="em">Organizator</span>
+        <span className="ud" aria-hidden>
+          <ChevronsUpDown size={14} strokeWidth={1.75} />
+        </span>
+      </div>
 
       <nav className="nav" aria-label="Setări și ajutor" {...anim(6)}>
         <button type="button" aria-expanded={settings} aria-controls="setari" onClick={() => setSettings((s) => !s)} title={collapsed ? "Setări" : undefined}>
@@ -293,13 +293,6 @@ function Topbar({ page, onMenu }: { page: Page; onMenu: () => void }) {
         <InfoButton text={page.about} label={`ce vezi pe pagina ${page.label}`} align="left" />
       </div>
       <span className="sp" />
-      <nav className="roles" aria-label="Pentru cine e pagina" {...anim(1)}>
-        {ROLES.map((r) => (
-          <Link key={r.id} href={r.href} className={r.id === page.role ? "on" : ""} aria-current={r.id === page.role ? "true" : undefined}>
-            {r.label}
-          </Link>
-        ))}
-      </nav>
       <div className={`live ${connected ? "" : "off"}`} role="status" {...anim(2)}>
         <span className="ldot" aria-hidden />
         {connected ? "LIVE" : "Fără conexiune"}

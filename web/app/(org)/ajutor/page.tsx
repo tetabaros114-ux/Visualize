@@ -162,8 +162,8 @@ export default function HelpPage() {
                 </>
               }
             >
-              Densitatea dintr-o zonă: sub 4, între 4 și 6, peste 6 oameni pe m² (pragurile folosite în siguranța mulțimilor; se pot schimba pe
-              fiecare zonă).
+              Densitatea dintr-o zonă: sub 4 oameni pe m² e liber; între 4 și 6 e prea aglomerat; peste 6 e risc (pragurile folosite în siguranța
+              mulțimilor; se pot schimba pe fiecare zonă).
             </Read>
             <Read
               ex={
@@ -185,7 +185,8 @@ export default function HelpPage() {
               }
             >
               Timpul de așteptare = oamenii de la coadă ÷ câți ies pe minut. „Estimat” înseamnă că ritmul nu e măsurat încă și folosim unul
-              obișnuit. Unde ieșirile nu se pot număra sigur, arătăm doar câți așteaptă.
+              obișnuit. La food court ieșirile nu se pot număra sigur din cameră: acolo timpul e estimativ, din ritmul numărat de mână (1,8
+              comenzi pe minut), și e „cel puțin”, ca oamenii de la coadă.
             </Read>
             <Read ex={<span>Trecători → Opriri → Intrări</span>}>
               Pâlnia standului: oprire = cel puțin 4 secunde în fața standului, aproape pe loc; intrare = cel puțin 2 secunde în stand.

@@ -6,7 +6,8 @@ import { ArrowDown, ArrowDownUp, ChevronsUpDown, Clock, Timer, Users, Video, Zap
 import BarChart from "@/components/org/BarChart";
 import { BigNum, SEP, Seg } from "@/components/org/bits";
 import { ConnNote, DeltaPill, Kpi, RANGES, useBars, type Range } from "@/components/org/cards";
-import { deltaAgo, seriesOf, useHistory } from "@/lib/history";
+import { useHistoryEst as useHistory } from "@/lib/estimate";
+import { deltaAgo, seriesOf } from "@/lib/history";
 import { anim, fmt1, useOrg, type Zone } from "@/lib/org";
 
 /* Toalete (platforma organizatorului, design v3 al lui Flo): blocurile de toalete, cu oamenii la

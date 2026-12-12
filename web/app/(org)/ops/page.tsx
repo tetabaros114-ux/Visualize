@@ -5,7 +5,8 @@ import { AlertBanner } from "@/components/org/AlertsPanel";
 import { LevelText, SEP } from "@/components/org/bits";
 import { ConnNote, DeltaPill, DensityChartCard, Kpi, ZoneCard } from "@/components/org/cards";
 import { isActive, useAlertStore } from "@/lib/alerts";
-import { deltaAgo, seriesOf, useHistory } from "@/lib/history";
+import { useHistoryEst as useHistory } from "@/lib/estimate";
+import { deltaAgo, seriesOf } from "@/lib/history";
 import { formatDensity, useOrg } from "@/lib/org";
 
 /* Acasă (platforma organizatorului, design v3 al lui Flo): alerta cea mai importantă, trei cifre
@@ -79,7 +80,7 @@ export default function HomePage() {
           i={3}
           icon={Toilet}
           label="Coada cea mai lungă"
-          info="Coada cu cel mai mare timp de așteptare estimat: oamenii la coadă împărțiți la ritmul în care pleacă. Unde camera nu poate număra plecările, arătăm doar câți oameni așteaptă (cel puțin)."
+          info="Coada cu cel mai mare timp de așteptare estimat: oamenii la coadă împărțiți la ritmul în care pleacă. La food court camera nu poate număra plecările: acolo timpul e estimativ, din ritmul numărat de mână (1,8 comenzi pe minut)."
           value={longest?.value ?? null}
           ge={longest?.ge}
           unit={longest?.unit}

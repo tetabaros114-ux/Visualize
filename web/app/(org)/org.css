@@ -97,6 +97,9 @@
 .org .grp-i .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .org .grp-i .v { margin-left: auto; color: var(--o-text-3); font-size: 12.5px; padding-left: 8px; }
 .org .sys { padding: 16px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; flex: none; }
+/* procesarea live stă sus, sub logo; contul jos, deasupra Setări / Ajutor */
+.org .sys.top { margin: 24px 0 0; }
+.org .sidebar > .acct { margin: 0 0 8px; }
 .org .sys b { font-weight: 600; font-size: 13px; }
 .org .ticks { display: flex; gap: 2px; height: 12px; }
 .org .ticks i { flex: 1; border-radius: 2px; background: var(--polar); }

@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { engineUrl, eventsOf, isFresh, useEngine, useNow, type CameraInfo, type CrowdData, type EngineEvent, type ToiletsData } from "./engine";
+import { withEstimates } from "./estimate";
 import { REPLAY, replayCameras } from "./replay";
 
 /* Datele platformei organizatorului, toate din engine: lista camerelor (citită o singură dată la
@@ -145,7 +146,7 @@ export function zonesFrom(latest: Record<string, EngineEvent>, list: CamInfo[], 
       ts: e.ts,
       fresh: isFresh(e.ts, now),
       value: est != null ? String(Math.round(est)) : String(d.people),
-      ge: est == null && d.at_least,
+      ge: !!d.at_least, // „cel puțin X oameni” → și timpul estimat din ei e „cel puțin”
       unit: est != null ? "min" : d.people === 1 ? "om la coadă" : "oameni la coadă",
       level: lvl,
       levelWord: lvl ? WAIT_WORD[lvl] : null,
@@ -158,7 +159,8 @@ export function zonesFrom(latest: Record<string, EngineEvent>, list: CamInfo[], 
 
 /** Totul de care au nevoie ecranele: conexiunea, camerele, zonele, momentul ultimei date. */
 export function useOrg(tick = 1000) {
-  const { connected, latest } = useEngine();
+  const { connected, latest: raw } = useEngine();
+  const latest = withEstimates(raw); // timpul estimat și la cozile unde engine-ul nu-l are (lib/estimate.ts)
   const { cams: list, loaded } = useCams();
   const now = useNow(tick);
   const zones = zonesFrom(latest, list, now);

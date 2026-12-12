@@ -15,6 +15,7 @@ import {
   type CrowdData,
   type ToiletsData,
 } from "@/lib/engine";
+import { withEstimates } from "@/lib/estimate";
 
 /* Widget-ul pentru fani (specificația 4), întunecat, în două vederi:
    - `card` (4.1): cardul de pe ecranul principal al aplicației festivalului; tot cardul se apasă
@@ -64,7 +65,8 @@ const SEVERITY = { red: 3, yellow: 2, green: 1 } as const;
 /** Datele widget-ului: cozile (cele cu timp, de la cea mai rapidă; apoi fără timp; la final cele
  *  fără date recente) și zonele de mulțime (cea mai aglomerată prima). */
 function useWidgetData() {
-  const { connected, latest } = useEngine();
+  const { connected, latest: raw } = useEngine();
+  const latest = withEstimates(raw); // timpul estimat și la food court (lib/estimate.ts)
   const cameras = useCameras(5000);
   const now = useNow(1000);
 
@@ -319,7 +321,7 @@ function FanFull() {
                       <div>
                         {q.fresh ? <Minutes min={q.data.est_wait_min} /> : <p className="text-56 font-semibold text-fg-3">–</p>}
                         {q.fresh && (
-                          <p className="mt-1 text-14 text-fg-2">{`${q.data.at_least ? "cel puțin " : ""}${q.data.people} ${peopleWord(q.data.people)} la coadă`}</p>
+                          <p className="mt-1 text-14 text-fg-2">{`${q.data.rate_source === "default" ? "estimativ · " : ""}${q.data.at_least ? "cel puțin " : ""}${q.data.people} ${peopleWord(q.data.people)} la coadă`}</p>
                         )}
                       </div>
                     )}

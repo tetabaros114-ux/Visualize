@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronsUpDown, Info, WifiOff, type Icon } from "@/components/icons";
-import { bucketize, deltaAgo, seriesOf, trimEmptyStart, useHistory } from "@/lib/history";
+import { useHistoryEst as useHistory } from "@/lib/estimate";
+import { bucketize, deltaAgo, seriesOf, trimEmptyStart } from "@/lib/history";
 import { anim, formatDensity, useOrg, type Zone } from "@/lib/org";
 import BarChart from "./BarChart";
 import { BigNum, InfoButton, LevelText, SEP, Seg } from "./bits";
@@ -117,7 +118,7 @@ export function ZoneCard({ z, i }: { z: Zone; i: number }) {
     z.type === "crowd"
       ? `${z.crowd!.people} oameni văzuți`
       : z.unit === "min"
-        ? `${z.queue!.at_least ? "cel puțin " : ""}${z.queue!.people} oameni la coadă`
+        ? `${z.queue!.rate_source === "default" ? "estimat · " : ""}${z.queue!.at_least ? "cel puțin " : ""}${z.queue!.people} oameni la coadă`
         : "fără timp estimat";
   return (
     <div className="card zc" {...anim(i)}>
