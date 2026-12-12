@@ -40,6 +40,12 @@ mv "$WORK/out" "$OUT"
 cat > "$OUT/_headers" <<'HEADERS'
 /replay/cameras
   Content-Type: application/json; charset=utf-8
+/replay/history
+  Content-Type: application/json; charset=utf-8
+/replay/alerts
+  Content-Type: application/json; charset=utf-8
+/replay/system
+  Content-Type: application/json; charset=utf-8
 /replay/video/*
   Content-Type: image/jpeg
 /replay/ops/capture/*

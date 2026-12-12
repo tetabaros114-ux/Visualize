@@ -16,6 +16,9 @@ Rezultatul, în web/public/replay/ (aceleași căi ca la engine, ca site-ul să 
   <camera_id>/events.json  { camera_id, t0, duration_s, events: [{ t, type, module, zone_id, data }] }
   video/<camera_id>        primul cadru (JPEG): ce primește un <img src=".../video/<id>">
   ops/capture/<id>         capturile alertelor (dacă există), ca GET /ops/capture/{id}
+  history, alerts, system  răspunsurile engine-ului la GET /history, /alerts și /system din momentul
+                           înregistrării (datele platformei organizatorului; web/lib/replay.ts le mută
+                           în prezent). Lipsesc dacă engine-ul care rulează nu are încă aceste endpoint-uri.
 
 Camerele cu oameni reali (`blur_people` în cameras.json): implicit video-ul se înregistrează CU blur
 (`--real-people blur`), pentru că ajunge pe un site public; `raw` = fără blur, `skip` = fără video
@@ -41,6 +44,7 @@ from websockets.sync.client import connect
 ROOT = Path(__file__).resolve().parents[2]
 SKIP_START_S = 0.15   # după repornire: cadrul și evenimentele aflate deja în lucru sunt de dinainte
 BOUNDARY_TOL_S = 0.25  # o limită de buclă cu atât sub --min-s tot se acceptă
+SNAPSHOTS = ("history", "alerts", "system")  # endpoint-uri salvate întregi, ca fișiere
 
 
 def _get(url: str, timeout: float = 10):
@@ -294,6 +298,13 @@ def main():
         loops = f"{t.loops} × {(t.t_end - t.t0) / t.loops:.1f} s" if t.loops else "tăiat"
         print(f"{t.id:<18}{loops:>12}{dur:>7.1f} s{n_frames:>7}{size:>7.0f} KB{len(evs):>12}{ev_file.stat().st_size / 1024:>6.0f} KB")
     (out / "cameras").write_text(json.dumps(list(listing.values()), ensure_ascii=False, separators=(",", ":")))
+    for name in SNAPSHOTS:  # datele platformei organizatorului, așa cum le dă engine-ul acum
+        try:
+            data = json.loads(_get(f"{a.engine}/{name}"))
+            (out / name).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+            print(f"{name:<18}salvat ({(out / name).stat().st_size / 1024:.0f} KB)")
+        except Exception as err:  # noqa: BLE001
+            print(f"{name:<18}lipsește: engine-ul nu răspunde la /{name} ({err})")
     shutil.rmtree(tmp, ignore_errors=True)
     total = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
     print(f"Gata: {out} ({total / 1e6:.1f} MB).")

@@ -14,13 +14,18 @@ Endpoint-uri:
     GET  /state                      ultima valoare pentru fiecare (modul, cameră, zonă)
     WS   /ws                         toate evenimentele, pe măsură ce apar
     GET  /ops/capture/{id}           captura unei alerte (doar pentru ecranul de siguranță, vezi mai jos)
+    GET  /history, /history/{id}     valori pe minut pe zone (mulțime, cozi), ultimele 60 de minute
+    GET  /alerts, /alerts/{id}       alertele de azi, cu starea și istoricul stărilor
+    POST /alerts/{id}/status         Văzut / Echipă trimisă / Rezolvat / Alarmă falsă
+    GET  /system                     câte camere merg, cadrele pe secundă reale, încărcarea procesării
     GET  /frame/{id}?t=secunda       un cadru JPEG din clipul camerei (pentru desenat zone)
     GET  /zones/{id}                 zonele camerei (config/zones/<id>.json)
     POST /zones/{id}                 salvează zonele (din pagina web /tools/zones)
 
 Cine are voie la ce:
-    - public (oricine ajunge la port): /cameras, /blur, /video, /state, /ws. Pe /state și /ws nu
-      pleacă niciodată capturile alertelor: `bus` scoate câmpul `snapshot` și lasă `snapshot_id`;
+    - public (oricine ajunge la port): /cameras, /blur, /video, /state, /ws, /history, /alerts
+      (și schimbarea stării unei alerte), /system. Pe /state, /ws și /alerts nu pleacă niciodată
+      capturile alertelor: `bus` scoate câmpul `snapshot` și lasă `snapshot_id`;
     - doar de pe acest calculator: /frame și /zones (uneltele din /tools, cu cadre neblurate și
       scriere în config/);
     - /ops/capture: de pe acest calculator sau cu antetul `X-Ops-Key` egal cu variabila de mediu
@@ -45,14 +50,30 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Request, WebSocket, W
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 
+from .alerts import OWN_MODULE, Alerts
 from .bus import bus
 from .config import CONFIG, load_cameras, resolve_source
 from .geometry import ground_area_m2
+from .history import DEFAULT_MINUTES, History
+from .system import system_status
 from .pipeline import CameraPipeline, blur_frame, blur_heads, blur_people
 
 log = logging.getLogger("visualize")
 CAMERAS = load_cameras()
 PIPELINES: dict[str, CameraPipeline] = {}
+
+
+def _camera_name(camera_id: str) -> str:
+    cfg = CAMERAS.get(camera_id, {})
+    return cfg.get("public_name") or cfg.get("name") or camera_id
+
+
+# Datele platformei organizatorului (design/flo_v3/DATE_ENGINE.md). Aditive: doar ascultă evenimentele.
+history = History()
+alerts = Alerts(camera_name=_camera_name,
+                publish=lambda camera_id, zone_id, alert: bus.publish("alert", OWN_MODULE, camera_id, zone_id, alert))
+bus.listen(history.add)
+bus.listen(alerts.add)
 
 
 def selected_cameras() -> list[str]:
@@ -180,6 +201,59 @@ def set_blur(body: dict = Body(...)):
 @app.get("/state")
 def state():
     return bus.snapshot()
+
+
+# ---------------------------------------------------------------- datele platformei organizatorului
+@app.get("/history")
+def history_all(minutes: int = DEFAULT_MINUTES):
+    """Valori pe minut pentru fiecare zonă `crowd` și fiecare coadă, pe toate camerele."""
+    return history.get(None, minutes)
+
+
+@app.get("/history/{camera_id}")
+def history_camera(camera_id: str, minutes: int = DEFAULT_MINUTES):
+    if camera_id not in CAMERAS:
+        raise HTTPException(404, f"camera {camera_id} nu e în cameras.json")
+    h = history.get(camera_id, minutes)
+    return {**{k: v for k, v in h.items() if k != "cameras"}, "camera_id": camera_id,
+            "zones": h["cameras"].get(camera_id, {})}
+
+
+@app.get("/alerts")
+def alerts_list(active: bool = False, since: float | None = None):
+    """Alertele de azi (sau de la `since`, secunde epoch), cu cele închise; `active=1` = doar cele neînchise."""
+    return alerts.list(since=since, active=active)
+
+
+@app.get("/alerts/{alert_id}")
+def alerts_one(alert_id: str):
+    a = alerts.get(alert_id)
+    if a is None:
+        raise HTTPException(404, f"alerta {alert_id} nu există")
+    return a
+
+
+@app.post("/alerts/{alert_id}/status")
+def alerts_status(alert_id: str, body: dict = Body(...)):
+    """{"status": "seen" | "team_sent" | "resolved" | "false_alarm" | "new", "by": opțional}."""
+    try:
+        a = alerts.set_status(alert_id, str(body.get("status")), by=body.get("by") or None)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    if a is None:
+        raise HTTPException(404, f"alerta {alert_id} nu există")
+    return a
+
+
+@app.get("/system")
+def system():
+    rows = []
+    for cid, p in PIPELINES.items():
+        info = p.info()
+        rows.append({"id": cid, "name": info.get("name"), "public_name": info.get("public_name"),
+                     "running": info.get("running"), "error": info.get("error"), "fps": info.get("proc_fps"),
+                     "fps_target": p.cfg.get("proc_fps"), "people": info.get("people")})
+    return system_status(rows)
 
 
 @app.get("/ops/capture/{capture_id}", dependencies=[Depends(require_ops)])

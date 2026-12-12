@@ -25,6 +25,13 @@ const liveConfig: NextConfig = {
       { source: "/engine/video/:id", destination: `${ENGINE}/video/:id` },
       { source: "/engine/blur", destination: `${ENGINE}/blur` },
       { source: "/engine/ws", destination: `${ENGINE}/ws` }, // și WebSocket-ul trece prin rewrite
+      // datele platformei organizatorului (design/flo_v3/DATE_ENGINE.md)
+      { source: "/engine/history", destination: `${ENGINE}/history` },
+      { source: "/engine/history/:id", destination: `${ENGINE}/history/:id` },
+      { source: "/engine/alerts", destination: `${ENGINE}/alerts` },
+      { source: "/engine/alerts/:id", destination: `${ENGINE}/alerts/:id` },
+      { source: "/engine/alerts/:id/status", destination: `${ENGINE}/alerts/:id/status` },
+      { source: "/engine/system", destination: `${ENGINE}/system` },
     ];
   },
 };

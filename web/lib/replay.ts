@@ -100,7 +100,9 @@ function shiftTimes(v: unknown, t0: number, delta: number, step = 0): unknown {
 function toEvent(tr: Track, ev: Recorded): EngineEvent {
   const { duration_s, t0 } = tr.cam.replay;
   const loopStart = tr.start / 1000 + tr.loop * duration_s;
-  const data = shiftTimes(ev.data, t0, loopStart - t0) as Record<string, unknown>;
+  // alertele (`module: "alerts"`) au `history` cu ore exacte: se mută fără rotunjirea pe intervale
+  const shift = ev.module === "alerts" ? shiftPlain : shiftTimes;
+  const data = shift(ev.data, t0, loopStart - t0) as Record<string, unknown>;
   // comutatorul „Blur”: starea e cea aleasă aici (video-ul înregistrat nu se schimbă)
   if (ev.module === "camera" && "blur_on" in data) data.blur_on = blurOn && Boolean(data.blur_available);
   return { type: ev.type, module: ev.module, camera_id: tr.cam.id, zone_id: ev.zone_id, ts: loopStart + ev.t, data };
@@ -264,4 +266,136 @@ function showNote() {
     "flex:none;margin:0;padding:3px 12px;background:#1D1D1F;color:rgba(245,245,247,.72);" +
     "border-bottom:1px solid rgba(245,245,247,.08);font-size:12px;line-height:16px;text-align:center;letter-spacing:.02em";
   document.body.prepend(note);
+}
+
+/* --- datele platformei organizatorului în replay (design/flo_v3/DATE_ENGINE.md) ---
+   record_replay.py salvează răspunsurile engine-ului la /history, /alerts și /system în
+   public/replay/. Aici le servim ca engine-ul: timpii sunt mutați în prezent, /history/{cameră} și
+   /alerts/{id} se scot din fișierul mare, iar schimbarea stării unei alerte (POST) se ține doar în
+   filă (sessionStorage), pentru că nu există server. */
+
+const ALERT_STATUS_LABEL: Record<string, string> = {
+  new: "Nouă",
+  seen: "Văzută",
+  team_sent: "Echipă trimisă",
+  resolved: "Rezolvată",
+  false_alarm: "Alarmă falsă",
+};
+const ALERT_CLOSED = ["resolved", "false_alarm"];
+const ALERT_SEVERITIES = ["critical", "warning", "info"];
+const ALERT_CHANGES_KEY = "vz-replay-alerts";
+
+type Json = Record<string, unknown>;
+type AlertChange = { status: string; ts: number; by?: string };
+const snapshots = new Map<string, Promise<Json>>();
+
+function snapshot(name: string): Promise<Json> {
+  let p = snapshots.get(name);
+  if (!p) {
+    p = fetch(`${REPLAY_BASE}/${name}`).then((r) => {
+      if (!r.ok) throw new Error(`${REPLAY_BASE}/${name}: ${r.status}`);
+      return r.json() as Promise<Json>;
+    });
+    p.catch(() => snapshots.delete(name));
+    snapshots.set(name, p);
+  }
+  return p;
+}
+
+/** Mută în prezent orice număr care e un moment din jurul înregistrării (`base`). */
+function shiftPlain(v: unknown, base: number, delta: number): unknown {
+  if (typeof v === "number") return Math.abs(v - base) < 2 * 86400 ? v + delta : v;
+  if (Array.isArray(v)) return v.map((x) => shiftPlain(x, base, delta));
+  if (v && typeof v === "object") {
+    return Object.fromEntries(Object.entries(v as Json).map(([k, x]) => [k, shiftPlain(x, base, delta)]));
+  }
+  return v;
+}
+
+function alertChanges(): Record<string, AlertChange[]> {
+  try {
+    return JSON.parse(sessionStorage.getItem(ALERT_CHANGES_KEY) ?? "{}") as Record<string, AlertChange[]>;
+  } catch {
+    return {};
+  }
+}
+
+async function replayAlerts(): Promise<Json> {
+  const snap = await snapshot("alerts");
+  const base = Number(snap.now);
+  const out = shiftPlain(snap, base, Date.now() / 1000 - base) as Json;
+  const changes = alertChanges();
+  const alerts = (out.alerts as Json[]).map((a) => {
+    const history = [...(a.history as Json[])];
+    for (const c of changes[String(a.id)] ?? []) history.push({ ...c, label: ALERT_STATUS_LABEL[c.status] });
+    const status = String(history[history.length - 1].status);
+    return { ...a, history, status, status_label: ALERT_STATUS_LABEL[status], closed: ALERT_CLOSED.includes(status) };
+  });
+  const count = (f: (a: Json) => boolean) => alerts.filter(f).length;
+  const counts = {
+    total: alerts.length,
+    active: count((a) => !a.closed),
+    closed: count((a) => Boolean(a.closed)),
+    by_severity: Object.fromEntries(ALERT_SEVERITIES.map((s) => [s, count((a) => a.severity === s)])),
+    active_by_severity: Object.fromEntries(ALERT_SEVERITIES.map((s) => [s, count((a) => a.severity === s && !a.closed)])),
+    by_status: Object.fromEntries(Object.keys(ALERT_STATUS_LABEL).map((s) => [s, count((a) => a.status === s)])),
+  };
+  return { ...out, counts, alerts };
+}
+
+async function replayHistory(minutes: number): Promise<Json> {
+  const snap = await snapshot("history");
+  const base = Number(snap.now);
+  const delta = Math.round((Date.now() / 1000 - base) / 60) * 60; // punctele rămân pe minute întregi
+  const out = shiftPlain(snap, base, delta) as Json;
+  const keep = Math.max(1, Math.min(minutes || Number(out.minutes), Number(out.minutes)));
+  const cameras = Object.fromEntries(
+    Object.entries(out.cameras as Record<string, Record<string, Json>>).map(([cam, zones]) => [
+      cam,
+      Object.fromEntries(Object.entries(zones).map(([zone, z]) => [zone, { ...z, points: (z.points as unknown[]).slice(-keep) }])),
+    ]),
+  );
+  return { ...out, minutes: keep, cameras };
+}
+
+/** GET la engine, în replay: /history, /history/{cameră}, /alerts, /alerts/{id}, /system. */
+export async function replayGet<T>(path: string): Promise<T> {
+  const url = new URL(path, "http://replay");
+  const [name, id] = url.pathname.split("/").filter(Boolean);
+  if (name === "history") {
+    const h = await replayHistory(Number(url.searchParams.get("minutes")) || 0);
+    if (!id) return h as T;
+    const { cameras, ...rest } = h;
+    return { ...rest, camera_id: id, zones: (cameras as Record<string, unknown>)[id] ?? {} } as T;
+  }
+  if (name === "alerts") {
+    const list = await replayAlerts();
+    if (!id) {
+      const active = ["1", "true"].includes(url.searchParams.get("active") ?? "");
+      return (active ? { ...list, alerts: (list.alerts as Json[]).filter((a) => !a.closed) } : list) as T;
+    }
+    const one = (list.alerts as Json[]).find((a) => a.id === id);
+    if (!one) throw new Error(`alerta ${id} nu există`);
+    return one as T;
+  }
+  const snap = await snapshot(name);
+  const base = Number(snap.ts ?? snap.now);
+  return (base ? shiftPlain(snap, base, Date.now() / 1000 - base) : snap) as T;
+}
+
+/** POST la engine, în replay: doar /alerts/{id}/status, ținut în filă. */
+export async function replayPost<T>(path: string, body: unknown): Promise<T> {
+  const [name, id, action] = path.split("?")[0].split("/").filter(Boolean);
+  const { status, by } = (body ?? {}) as { status?: string; by?: string };
+  if (name !== "alerts" || action !== "status" || !id) throw new Error(`în replay nu există POST ${path}`);
+  if (!status || !(status in ALERT_STATUS_LABEL)) throw new Error(`stare necunoscută: ${status}`);
+  const current = await replayGet<Json>(`/alerts/${id}`);
+  if (current.status !== status) {
+    const changes = alertChanges();
+    (changes[id] ??= []).push({ status, ts: Date.now() / 1000, ...(by ? { by } : {}) });
+    try {
+      sessionStorage.setItem(ALERT_CHANGES_KEY, JSON.stringify(changes));
+    } catch {}
+  }
+  return replayGet<T>(`/alerts/${id}`);
 }

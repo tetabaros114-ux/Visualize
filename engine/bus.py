@@ -6,6 +6,7 @@ Capturile de la alerte NU pleacă pe /state și /ws (acolo ascultă și paginile
 și înlocuit cu `snapshot_id`. Captura rămâne doar în memorie (ultimele MAX_CAPTURES) și se ia cu
 `capture(id)`, pe care serverul o dă doar ecranului de siguranță (`GET /ops/capture/{id}`)."""
 import asyncio
+import logging
 import secrets
 import threading
 import time
@@ -22,9 +23,15 @@ class Bus:
         self._clients: set[asyncio.Queue] = set()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._captures: OrderedDict[str, object] = OrderedDict()   # snapshot_id → captura (doar în memorie)
+        self._listeners: list = []   # funcții care primesc fiecare eveniment (istoric, alerte)
 
     def bind_loop(self, loop: asyncio.AbstractEventLoop):
         self._loop = loop
+
+    def listen(self, fn):
+        """`fn(event)` e chemată la fiecare eveniment publicat (în firul care îl publică), cu
+        evenimentul public (fără capturi). Doar ascultă: ce face ea nu schimbă evenimentul."""
+        self._listeners.append(fn)
 
     def _public(self, value):
         """Copia lui `value` fără capturi: fiecare `snapshot` e mutat în memoria de capturi și
@@ -60,6 +67,11 @@ class Bus:
                 self._state[(module, camera_id, zone_id)] = event
         if self._loop is not None:
             self._loop.call_soon_threadsafe(self._fanout, event)
+        for fn in self._listeners:
+            try:
+                fn(event)
+            except Exception:  # noqa: BLE001  un ascultător stricat nu oprește camera
+                logging.getLogger("visualize").exception("ascultător de evenimente")
         return event
 
     def _fanout(self, event):
