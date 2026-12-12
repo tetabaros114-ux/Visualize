@@ -27,6 +27,7 @@ Se completează pe parcursul hackathonului.
 - Claude (Anthropic): research, plan, specificație, prompturi (înainte de eveniment)
 - 12 dec, 10:00: structura repo-ului, .gitignore, venv-ul, scriptul engine/check_mps.py, config/cameras.json, config/zones/cam_booth_test.json (coordonate copiate din plan/ZONE.md) și scheletul Next.js (create-next-app) au fost generate cu Claude Code.
 - 12 dec: `engine/tools/convert_blender_zones.py` (conversia zonelor clipurilor sintetice) și `engine/tools/draw_zones.py` (desenarea zonelor) au fost generate cu Claude Code.
+- 12 dec: engine-ul (`engine/config.py`, `sources.py`, `detector.py`, `bus.py`, `pipeline.py`, `server.py`) și pagina web (`web/app/page.tsx`, `web/lib/engine.ts`) au fost generate cu Claude Code.
 - (de completat pe parcurs)
 
 ## Filmări cu oameni

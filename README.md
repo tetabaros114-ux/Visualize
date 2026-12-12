@@ -9,11 +9,18 @@ Detalii: `CLAUDE.md`. Declarația pentru juriu: `DISCLOSURE.md`. Cod sub AGPL-3.
 
 ## Pornire
 ```bash
-# engine (Python 3.11, NU python3 de sistem)
+# engine (Python 3.11, NU python3 de sistem); o singură dată:
 /opt/homebrew/opt/python@3.11/bin/python3.11 -m venv engine/.venv
 engine/.venv/bin/pip install -r engine/requirements.txt
 engine/.venv/bin/python engine/check_mps.py
 
-# web
-cd web && npm install && npm run dev   # http://localhost:3000
+# engine: din rădăcina repo-ului, pe http://localhost:8000
+engine/.venv/bin/uvicorn engine.server:app --host 0.0.0.0 --port 8000
+# alte camere: VIS_CAMERAS=cam_queue_many,cam_booth  (sau VIS_CAMERAS=demo pentru toate din demo)
+
+# web: http://localhost:3000
+cd web && npm install && npm run dev
 ```
+
+Engine: `GET /cameras`, `POST /cameras/{id}/restart`, `GET /video/{id}` (MJPEG), `GET /state`, `WS /ws`.
+Zonele: `engine/.venv/bin/python engine/tools/draw_zones.py <camera_id>`.

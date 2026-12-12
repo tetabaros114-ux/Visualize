@@ -1,0 +1,45 @@
+"""Încărcarea configurării: config/cameras.json și config/zones/<camera_id>.json."""
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CONFIG = ROOT / "config"
+MODELS = ROOT / "models"
+
+# valori implicite pentru fiecare cameră (se pot suprascrie în cameras.json)
+CAMERA_DEFAULTS = {
+    "start_s": 0.0,
+    "end_s": None,
+    "loop": True,
+    "fps": None,            # None = fps-ul din fișier
+    "proc_fps": 10,         # câte cadre pe secundă trec prin YOLO
+    "model": "yolo26s.pt",
+    "imgsz": 960,
+    "conf": 0.25,
+    "blur_people": False,
+    "stream_width": 1280,   # lățimea fluxului MJPEG
+    "jpeg_quality": 75,
+}
+
+
+def load_cameras() -> dict[str, dict]:
+    data = json.loads((CONFIG / "cameras.json").read_text())
+    cams = {}
+    for c in data["cameras"]:
+        cfg = {**CAMERA_DEFAULTS, **c}
+        cams[cfg["id"]] = cfg
+    return cams
+
+
+def resolve_source(source):
+    """0 / "1" → index de webcam; rtsp://… → URL; altfel cale relativă la rădăcina repo-ului."""
+    if isinstance(source, int) or (isinstance(source, str) and source.isdigit()):
+        return int(source)
+    if isinstance(source, str) and "://" in source:
+        return source
+    return str(ROOT / source)
+
+
+def load_zones(camera_id: str) -> dict | None:
+    path = CONFIG / "zones" / f"{camera_id}.json"
+    return json.loads(path.read_text()) if path.exists() else None
