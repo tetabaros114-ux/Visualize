@@ -308,6 +308,70 @@
 /* ============ ZONE ============ */
 .org .zones3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; flex: none; }
 
+/* ============ CAZURI DE UTILIZARE (/cazuri) ============ */
+.org .cz-hero { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 8px; flex: none; }
+.org .cz-hero h2 { font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -0.02em; max-width: 880px; text-wrap: balance; }
+.org .cz-hero p { font-size: 14px; color: var(--o-text-2); }
+.org .cz-list { display: flex; flex-direction: column; gap: 16px; flex: none; }
+.org .cz {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); overflow: hidden; flex: none;
+  animation: org-in 0.5s var(--o-ease) both;
+}
+.org .cz-media { position: relative; background: var(--graphite); min-height: 280px; }
+.org .cz-video { position: absolute; inset: 0; }
+.org .cz-video video { width: 100%; height: 100%; object-fit: contain; display: block; cursor: pointer; background: var(--graphite); }
+.org .cz-play {
+  position: absolute; left: 16px; bottom: 16px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255, 255, 255, 0.92); color: var(--graphite); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s var(--o-ease), opacity 0.2s var(--o-ease);
+}
+.org .cz-play:not(.on) { left: 50%; top: 50%; bottom: auto; width: 56px; height: 56px; transform: translate(-50%, -50%); }
+.org .cz-play:not(.on):hover { transform: translate(-50%, -50%) scale(1.06); }
+.org .cz-play.on { opacity: 0; }
+.org .cz-media:hover .cz-play.on, .org .cz-play.on:focus-visible { opacity: 1; }
+.org .cz-play:focus-visible { outline: 2px solid var(--electric); outline-offset: 2px; }
+.org .cz-ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: rgba(245, 245, 247, 0.6); font-size: 13px; font-weight: 500; }
+.org .cz.wip .cz-media { background: var(--polar); }
+.org .cz.wip .cz-ph { color: var(--o-text-3); }
+.org .cz-body { padding: 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.org .cz-h { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.org .cz-h h3 { font-size: 16px; font-weight: 600; min-width: 0; }
+.org .cz-n {
+  width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: var(--o-tint); color: var(--electric); font-weight: 600; font-size: 14px;
+}
+.org .cz-wip {
+  display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 999px; white-space: nowrap;
+  background: var(--polar); border: 1px solid var(--o-line); color: var(--o-text-2); font-size: 12px; font-weight: 600;
+}
+.org .cz-h .cz-wip { margin-left: auto; }
+.org .cz-dl { display: flex; flex-direction: column; gap: 16px; }
+.org .cz-dl > div { display: flex; flex-direction: column; gap: 4px; }
+.org .cz-dl dt { font-size: 12.5px; font-weight: 500; color: var(--o-text-3); }
+.org .cz-dl dd { font-size: 14px; line-height: 1.5; color: var(--graphite); }
+.org .cz-outs { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 4px; }
+.org .cz-outs li { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.org .cz-ov { display: inline-flex; align-items: baseline; gap: 4px; font-size: 24px; line-height: 1; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.org .cz-ov .ge { font-size: 16px; margin-right: 0; }
+.org .cz-ol { font-size: 12.5px; color: var(--o-text-2); }
+.org .cz-acc { display: flex; align-items: flex-start; gap: 8px; }
+.org .cz-acc svg { color: var(--good-ink); flex: none; margin-top: 3px; }
+.org .cz-feats { display: flex; flex-wrap: wrap; gap: 8px; }
+.org .cz-note dd { font-size: 12.5px; color: var(--o-text-2); }
+.org .cz-dl > .cz-why { background: var(--o-tint); border-radius: 12px; padding: 12px 16px; }
+.org .cz-why dt { color: var(--o-text-2); }
+.org .cz-act { display: flex; gap: 8px; margin-top: auto; }
+.org .cz-act:empty { display: none; }
+.org .cz-pay { padding: 16px 24px; font-size: 14px; font-weight: 500; flex: none; }
+@media (max-width: 1023px) {
+  .org .cz { grid-template-columns: minmax(0, 1fr); }
+  .org .cz-media { min-height: 0; aspect-ratio: 16 / 9; }
+  .org .cz-hero h2 { font-size: 24px; line-height: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .org .cz { animation: none; }
+}
+
 /* ============ IMPACT AZI (Acasă) ============ */
 .org .imp { padding: 24px; display: flex; flex-direction: column; gap: 16px; flex: none; }
 .org .imp-t { font-weight: 600; font-size: 14px; line-height: 20px; }

@@ -344,7 +344,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     return () => void delete document.documentElement.dataset.status;
   }, [status]);
 
-  const col = page.role === "festival" && page.id !== "alerte" && page.id !== "ajutor";
+  const col = page.role === "festival" && page.id !== "alerte" && page.id !== "ajutor" && page.id !== "cazuri";
   return (
     <div className="org" data-collapsed={collapsed} data-menu={menu ? "1" : "0"}>
       <Sidebar active={page.id} collapsed={collapsed === "1"} onCollapse={() => setCollapsed(collapsed === "1" ? "0" : "1")} onNavigate={() => setMenu(false)} />

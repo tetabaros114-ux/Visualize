@@ -19,6 +19,7 @@ const LINKS = [
   { href: "/ops", label: "Festival" },
   { href: "/sponsor", label: "Standuri" },
   { href: "/fan", label: "Aplicația fanilor" },
+  { href: "/cazuri", label: "Cazuri" },
   { href: "/ajutor", label: "Ajutor" },
 ];
 
@@ -107,7 +108,7 @@ export default function StartPage() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/logo-color-black.svg" alt="VISUALIZE" className="h-7 w-auto" />
             </Link>
-            <nav aria-label="Paginile platformei" className="hidden items-center gap-1 md:flex">
+            <nav aria-label="Paginile platformei" className="hidden items-center gap-1 lg:flex">
               {LINKS.map((l) => (
                 <Link
                   key={l.href}
@@ -154,9 +155,17 @@ export default function StartPage() {
 
       {/* cine folosește VISUALIZE, cine plătește și ce câștigă fiecare */}
       <section aria-labelledby="experiente" className={`${CONTAINER} flex flex-col gap-6 pb-16`}>
-        <h2 id="experiente" className="max-w-[640px] text-balance text-24 font-semibold tracking-[-0.02em] sm:text-32">
-          Cine plătește și ce câștigă
-        </h2>
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+          <h2 id="experiente" className="max-w-[640px] text-balance text-24 font-semibold tracking-[-0.02em] sm:text-32">
+            Cine plătește și ce câștigă
+          </h2>
+          <Link
+            href="/cazuri"
+            className="group inline-flex items-center gap-2 rounded-md text-14 font-semibold text-electric focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-electric"
+          >
+            Vezi cazurile de utilizare <ArrowRight size={16} className={ARROW} />
+          </Link>
+        </div>
         <ul className="grid gap-4 md:grid-cols-3">
           {EXPERIENCES.map(({ Icon, role, text, href, cta, pays, gains }) => (
             <li key={role} className="flex">

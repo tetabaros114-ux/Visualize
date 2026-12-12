@@ -1,9 +1,9 @@
 /* Paginile site-ului, într-un singur loc: meniul din stânga, titlul din bara de sus (cu „ⓘ”), rolul
    (Fan / Festival / Sponsor) și pagina Ajutor le iau de aici. Fără "use client": le poate citi și o
    componentă de server. */
-import { Bell, LayoutDashboard, LifeBuoy, Smartphone, Store, Toilet, Users, Video, type Icon } from "@/components/icons";
+import { Bell, LayoutDashboard, LifeBuoy, ScanEye, Smartphone, Store, Toilet, Users, Video, type Icon } from "@/components/icons";
 
-export type PageId = "acasa" | "alerte" | "multime" | "toalete" | "standuri" | "fani" | "camere" | "ajutor";
+export type PageId = "acasa" | "alerte" | "multime" | "toalete" | "standuri" | "fani" | "camere" | "cazuri" | "ajutor";
 export type Role = "fan" | "festival" | "sponsor";
 /** `why`: rândul „de ce contează”, sub titlul din bara de sus (text secundar). */
 export type Page = { id: PageId; href: string; label: string; Icon: Icon; role: Role; about: string; why?: string };
@@ -69,6 +69,14 @@ export const ORG_PAGES: Page[] = [
     role: "festival",
     about: "Imaginea fiecărei camere, cu oamenii detectați și zonele desenate de sistem. „Blur” ascunde fețele oamenilor reali pe toate ecranele.",
     why: "Camerele pe care le aveți deja. Fără hardware nou, fără recunoaștere facială.",
+  },
+  {
+    id: "cazuri",
+    href: "/cazuri",
+    label: "Cazuri de utilizare",
+    Icon: ScanEye,
+    role: "festival",
+    about: "Problemele unui festival pe care le rezolvă VISUALIZE, fiecare pe un clip evaluat: video-ul adnotat, cifrele scoase de engine și cât de precise sunt față de ce s-a întâmplat de fapt.",
   },
 ];
 export const HELP: Page = {
