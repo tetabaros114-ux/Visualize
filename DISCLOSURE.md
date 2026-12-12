@@ -8,6 +8,8 @@ Se completează pe parcursul hackathonului.
 - FastAPI, Uvicorn, OpenCV (inclusiv optical flow Farneback), NumPy, lap
 - Next.js, React, Tailwind CSS
 - cloudflared (clientul Cloudflare Tunnel, Apache-2.0): link-ul public temporar spre demo (quick tunnel)
+- FFmpeg (cu libx264): codarea video-urilor înregistrate pentru versiunea „replay” (`engine/tools/record_replay.py`)
+- Netlify (găzduire) și Netlify CLI: versiunea „replay” a site-ului, statică, pentru prezentare
 - (de completat)
 
 ## Modele preantrenate
@@ -43,6 +45,7 @@ Se completează pe parcursul hackathonului.
 - 12 dec: `engine/tools/exp_queue_count.py` (experimentul cu variantele de numărare a oamenilor la coadă, comparate cu numărătoarea de mână a lui Luca) și memoria scurtă din `engine/modules/toilets.py` (`people_memory_s`) au fost generate cu Claude Code.
 - 12 dec: verificarea de securitate a fost făcută cu Claude Code: capturile alertelor scoase din `/state` și `/ws` (`engine/bus.py`), uneltele limitate la calculatorul local și `/ops/capture` (`engine/server.py`), `web/proxy.ts`, `engine/tests/test_security.py` și completările din `.gitignore`.
 - 12 dec: link-ul public pentru juriu a fost făcut cu Claude Code: rewrite-urile spre engine și `allowedDevOrigins` (`web/next.config.ts`), regulile pentru tunel (`web/proxy.ts`), citirea `/state` când WebSocket-ul nu trece (`web/lib/engine.ts`) și `web/components/LocalOnly.tsx`.
+- 12 dec: versiunea „replay” a fost făcută cu Claude Code: `engine/tools/record_replay.py` (înregistrarea), `web/lib/replay.ts` și `web/components/VideoTile.tsx` (redarea), `web/scripts/build-replay.sh` (build-ul static). Datele din replay sunt înregistrate din engine-ul nostru, nu generate.
 - (de completat pe parcurs)
 
 ## Filmări cu oameni

@@ -40,3 +40,4 @@ web/public/replay/video/
 web/public/replay/ops/
 web/out-replay/
 .replay-build/
+.netlify/
