@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEngine } from "@/lib/engine";
 
 const LINKS = [
-  { href: "/", label: "Camere" },
+  { href: "/camere", label: "Camere" },
   { href: "/fan", label: "Fan" },
   { href: "/sponsor", label: "Sponsor" },
   { href: "/ops", label: "Siguranță" },

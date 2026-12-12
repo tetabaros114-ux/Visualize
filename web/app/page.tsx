@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { ConnectionBadge } from "@/components/Nav";
 
-/* Pagina de start: logo, fraza VISUALIZE și cele 3 experiențe (fan, festival, sponsor). Fără login.
-   Stă la /start până se mută pagina „Camere” de pe / pe /camere; apoi fișierul devine app/page.tsx
-   (importurile sunt cu @/, deci merge mutat ca atare). Fără meniu: e în afara grupului (screens).
+/* Pagina de start (/): logo, fraza VISUALIZE și cele 3 experiențe (fan, festival, sponsor). Fără login.
+   Fără meniu: e în afara grupului (screens). Pagina „Camere” e la /camere.
    Animațiile de intrare folosesc @starting-style (`starting:`) și doar cu motion-safe. */
 
 const EXPERIENCES = [
