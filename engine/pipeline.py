@@ -129,6 +129,7 @@ class Processor:
         self._emit = emit or (lambda type_, module, zone_id, data: bus.publish(type_, module, self.id, zone_id, data))
         self.tracker = PersonTracker(cfg["model"], cfg["imgsz"], cfg["conf"])
         self._pending_zones = None
+        self._full_reset = False
         self._apply_zones(load_zones(cfg.get("zones") or self.id))
         self.gen = None
         self.last_ft: FrameTracks | None = None
@@ -137,8 +138,15 @@ class Processor:
         """Zone noi (salvate din /tools/zones, din alt fir): se aplică la începutul cadrului următor."""
         self._pending_zones = (data,)
 
+    def restart(self):
+        """Repornirea camerei (din prezentare): la cadrul următor modulele se construiesc din nou,
+        deci și totalurile (pâlnia, plecările) pornesc de la zero. O buclă obișnuită a clipului
+        resetează doar starea pe oameni."""
+        self._full_reset = True
+
     def _apply_zones(self, data: dict | None):
         """Track-urile și modulele o iau de la zero cu zonele noi."""
+        self._zones_data = data
         self.zones = ZoneSet.from_dict(data, self.id)
         params = self.zones.params
         self.tracks = TrackManager(self.zones, params)
@@ -164,6 +172,9 @@ class Processor:
         if self._pending_zones is not None:
             (data,), self._pending_zones = self._pending_zones, None
             self._apply_zones(data)
+        if self._full_reset:
+            self._full_reset = False
+            self._apply_zones(self._zones_data)
         if self.cfg.get("resize_to"):
             image = cv2.resize(image, tuple(self.cfg["resize_to"]), interpolation=cv2.INTER_AREA)
         if gen != self.gen:  # buclă nouă / repornire: totul de la zero
@@ -217,6 +228,8 @@ class CameraPipeline:
         self.source.stop()
 
     def restart(self):
+        if self.processor is not None:
+            self.processor.restart()
         self.source.restart()
 
     def set_zones(self, data: dict | None):

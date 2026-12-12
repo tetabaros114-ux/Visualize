@@ -149,6 +149,38 @@ def test_booth_entry_counts_as_stop_in_funnel():
     tot = _booth_run([(1000, 700)] * 5 + [(1000, 300)] * 15)  # 3 s în stand
     assert (tot["stopped"], tot["entered"], tot["direct_entries"]) == (1, 1, 1), tot
 
+
+def test_toilets_totals_survive_loop():
+    from engine.modules.toilets import ToiletsModule
+    mod = ToiletsModule("t", ZS, {"queue_shape": "line"}, lambda *a: None)
+    tm = TrackManager(ZS)
+    t = 0.0
+    for y in [400, 390, 380, 370, 360, 350, 340, 320, 280, 260, 250, 240, 230, 220, 210, 200, 190]:
+        mod.on_frame(tm.update([Track(1, box(300, y), 0.9)], t, 0, FS))
+        t += 0.2
+    for _ in range(15):
+        mod.on_frame(tm.update([], t, 0, FS))
+        t += 0.2
+    assert mod.queues["Q1"].served_total == 1
+    mod.reset()  # buclă nouă
+    assert mod.queues["Q1"].served_total == 1 and not mod.queues["Q1"].served_ids
+
+
+def test_toilets_duplicate_departure_merged():
+    from engine.modules.toilets import ToiletsModule
+    mod = ToiletsModule("t", ZS, {"queue_shape": "line"}, lambda *a: None)
+    tm = TrackManager(ZS)
+    t = 0.0
+    ys = [400, 390, 380, 370, 360, 350, 340, 320, 280, 260, 250, 240, 230, 220, 210, 200, 190]
+    for y in ys:  # om 1 și „om 2” (același om, track dublat la 30 px) trec împreună
+        mod.on_frame(tm.update([Track(1, box(300, y), 0.9), Track(2, box(330, y + 5), 0.9)], t, 0, FS))
+        t += 0.2
+    for _ in range(15):
+        mod.on_frame(tm.update([], t, 0, FS))
+        t += 0.2
+    q = mod.queues["Q1"]
+    assert (q.served_total, q.duplicates) == (1, 1), (q.served_total, q.duplicates)
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

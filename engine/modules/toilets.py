@@ -27,6 +27,12 @@ de servire), emite (type "metric", module "toilets", zone_id = zona):
     dacă zona are `world_xy_m`), altfel proporțional cu `queue_capacity` (oameni în zona plină);
   - "cluster": doar YOLO, afișat „cel puțin X” (oamenii stau grămadă și se acoperă).
 
+**Dubluri:** două plecări la < `dedup_s` (1,5 s) și < `dedup_px` (80 px) pe linie = una singură
+(același om cu track-ul rupt).
+
+**Totaluri:** plecările și ritmul rămân peste bucla clipului; la repornirea camerei
+(`POST /cameras/{id}/restart`) modulul pornește de la zero.
+
 **Ritm:** plecări pe minut, cu ritmul implicit `default_served_per_min` ca „prior” de
 `prior_minutes` minute: la început e cel implicit, apoi trece treptat la cel măsurat.
 """
@@ -49,24 +55,32 @@ class _Queue:
     def __init__(self, zone, line, raw_zone: dict | None, raw_line: dict | None):
         self.zone_id, self.line_id = zone.id, line.id if line else None
         self.raw_zone, self.raw_line = raw_zone or {}, raw_line or {}
-        self.departures: deque = deque()  # momentele plecărilor
+        # totaluri: rămân peste bucla clipului (se resetează doar la repornirea camerei)
+        self.departures: deque = deque()  # momentele plecărilor, pe ceasul modulului (self.clock)
         self.served_total = 0
-        self.pending: dict[int, float] = {}  # om → când a ajuns de partea de plecare (așteaptă confirmarea)
+        self.duplicates = 0
+        self.wait_ema: float | None = None
+        self.clock_start: float | None = None
+        self.axis = None  # (H: px→axă, origine, versor, lungime, în_metri)
+        self.new_loop()
+
+    def new_loop(self):
+        """Starea pe oameni (ID-urile tracker-ului încep de la zero la fiecare buclă)."""
+        self.pending: dict[int, tuple] = {}  # om → (când a ajuns de partea de plecare, picior)
         self.first_d: dict[int, float] = {}  # om → distanța față de linie la prima apariție (+ = plecare)
         self.min_d: dict[int, float] = {}    # om → cât de mult a fost de partea de așteptare
         self.served_ids: set[int] = set()
+        self.recent: list[tuple[float, float]] = []  # plecări numărate: (t, poziția pe linie în px)
         self.people_ema: float | None = None
-        self.wait_ema: float | None = None
         self.last_emit = -1e9
         self.first_t: float | None = None
-        self.axis = None  # (H: px→axă, origine, versor, lungime, în_metri)
 
 
 class ToiletsModule(Module):
     name = "toilets"
     DEFAULTS = {
         "queue_shape": "line",
-        "spacing_m": 0.6,
+        "spacing_m": 0.5,            # măsurat pe clipul de test toilets_queue_many (~0,5 m în coada deasă)
         "packed_gap": None,          # None = 1,5 × spacing (în m, sau în px dacă zona n-are world_xy_m)
         "queue_capacity": None,
         "default_served_per_min": 2.0,
@@ -77,10 +91,19 @@ class ToiletsModule(Module):
         "disappear_px": 60.0,        # la 1920 px lățime
         "people_smooth_s": 2.0,
         "wait_smooth_s": 5.0,
+        "dedup_s": 1.5,              # două plecări la < 1,5 s și < 80 px pe linie = una singură
+        "dedup_px": 80.0,            # la 1920 px lățime
         "every_s": 0.5,
     }
 
     def reset(self):
+        """Buclă nouă a clipului: doar starea pe oameni. Totalurile și ritmul rămân (repornirea
+        camerei construiește modulul din nou, deci pornește de la zero)."""
+        if getattr(self, "queues", None):
+            for q in self.queues.values():
+                q.new_loop()
+            return
+        self.clock = 0.0  # timp scurs, continuu peste bucle (suma dt)
         self.queues: dict[str, _Queue] = {}
         raw = self.zones.raw or {}
         raw_z = {z["id"]: z for z in raw.get("zones", [])}
@@ -163,10 +186,13 @@ class ToiletsModule(Module):
         px_scale = ft.frame_size[0] / 1920.0
         lines = {ln.id: ln for ln in ft.zones.lines}
         zones = {z.id: z for z in ft.zones.zones}
+        self.clock += min(max(ft.dt, 0.0), 1.0)
 
         for q in self.queues.values():
             if q.first_t is None or ft.t < q.first_t:
                 q.first_t = ft.t
+            if q.clock_start is None:
+                q.clock_start = self.clock
             line = lines.get(q.line_id)
             zone = zones[q.zone_id]
             if line is not None and (q.axis is None or self._axis_frame != ft.frame_size):
@@ -187,9 +213,9 @@ class ToiletsModule(Module):
             q.people_ema = shown if q.people_ema is None else q.people_ema + a * (shown - q.people_ema)
 
             # --- ritm și timp estimat
-            while q.departures and ft.t - q.departures[0] > p["rate_window_s"]:
+            while q.departures and self.clock - q.departures[0] > p["rate_window_s"]:
                 q.departures.popleft()
-            observed_min = max(0.0, min(ft.t - q.first_t, p["rate_window_s"])) / 60.0
+            observed_min = max(0.0, min(self.clock - q.clock_start, p["rate_window_s"])) / 60.0
             prior_min = float(p["prior_minutes"])
             default = float(p["default_served_per_min"])
             rate = (len(q.departures) + prior_min * default) / (observed_min + prior_min)
@@ -207,6 +233,7 @@ class ToiletsModule(Module):
                     "people_yolo": n_yolo,
                     "people_by_length": n_len,
                     "served_total": q.served_total,
+                    "duplicates_merged": q.duplicates,
                     "served_per_min": round(rate, 2),
                     "rate_source": source,
                     "est_wait_min": None if q.wait_ema is None else round(q.wait_ema, 1),
@@ -230,26 +257,36 @@ class ToiletsModule(Module):
                 appeared = per.first_t - q.first_t > 1.0 and q.first_d[per.id] <= near
                 eligible = q.min_d[per.id] < -band or appeared
                 if eligible and per.id not in q.pending:
-                    q.pending[per.id] = ft.t
+                    q.pending[per.id] = (ft.t, per.foot)
             elif d < -band:
                 q.pending.pop(per.id, None)  # a revenit de partea de așteptare: nu se numără
-        for pid, t0 in list(q.pending.items()):
+        for pid, (t0, foot) in list(q.pending.items()):
             if ft.t - t0 >= p["depart_confirm_s"]:
-                self._depart(q, pid, t0)
+                self._depart(q, pid, t0, foot, line, ft, px_scale)
         for per in ft.ended:
             if per.id not in q.served_ids:
                 if per.id in q.pending:  # a dispărut de partea cealaltă
-                    self._depart(q, per.id, q.pending[per.id])
+                    t0, foot = q.pending[per.id]
+                    self._depart(q, per.id, t0, foot, line, ft, px_scale)
                 elif count_disappear and self._vanished_at_line(per, line, px_scale):
-                    self._depart(q, per.id, per.last_t)
+                    self._depart(q, per.id, per.last_t, per.foot, line, ft, px_scale)
             for dct in (q.pending, q.first_d, q.min_d):
                 dct.pop(per.id, None)
 
-    def _depart(self, q: _Queue, pid: int, t: float):
+    def _depart(self, q: _Queue, pid: int, t: float, foot, line, ft, px_scale: float):
+        """Plecarea omului `pid` la momentul t (timpul clipului), cu piciorul în `foot`. Dacă o
+        plecare numărată e la < dedup_s și < dedup_px pe linie, e același om (track rupt): nu se
+        mai numără."""
         q.pending.pop(pid, None)
         q.served_ids.add(pid)
+        p = self.params
+        pos = line.along(foot) * float(np.hypot(line.b[0] - line.a[0], line.b[1] - line.a[1]))
+        if any(abs(t - t1) < p["dedup_s"] and abs(pos - pos1) < p["dedup_px"] * px_scale for t1, pos1 in q.recent):
+            q.duplicates += 1
+            return
+        q.recent = [r for r in q.recent if ft.t - r[0] < 10.0] + [(t, pos)]
         q.served_total += 1
-        q.departures.append(t)
+        q.departures.append(self.clock - max(0.0, ft.t - t))
 
     def _vanished_at_line(self, per, line, px_scale) -> bool:
         if not per.history:

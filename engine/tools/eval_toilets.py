@@ -1,6 +1,6 @@
 """Compară modulul toilets cu cifrele corecte ale clipurilor sintetice (și raportează cam_queue_demo).
 
-    engine/.venv/bin/python -m engine.tools.eval_toilets [--spacing 0.5]
+    engine/.venv/bin/python -m engine.tools.eval_toilets [--spacing 0.6]
 """
 import argparse
 import csv
@@ -50,14 +50,19 @@ def main():
             return zs
         P.ZoneSet.from_dict = staticmethod(patched)
 
-    deps_log = []
+    deps_log, dups_log = [], []
     orig_depart = None
     from ..modules import toilets as T
     orig_depart = T.ToiletsModule._depart
 
-    def spy(self, q, pid, t):
-        deps_log.append((self.camera_id, round(t, 1)))
-        return orig_depart(self, q, pid, t)
+    def spy(self, q, pid, t, *a):
+        before = q.served_total
+        r = orig_depart(self, q, pid, t, *a)
+        if q.served_total > before:
+            deps_log.append((self.camera_id, round(t, 1)))
+        else:
+            dups_log.append((self.camera_id, round(t, 1)))
+        return r
     T.ToiletsModule._depart = spy
 
     for cam in a.cameras.split(","):
@@ -72,6 +77,7 @@ def main():
         blen = np.array([e["data"]["people_by_length"] if e["data"]["people_by_length"] is not None else -1 for e in ev])
         last = ev[-1]["data"]
         deps = [d for c, d in deps_log if c == cam]
+        dups = [d for c, d in dups_log if c == cam]
         print(f"\n== {cam}  ({r['seconds']:.0f} s, {r['frames']} cadre)")
         if cam in GT:
             folder, col = GT[cam]
@@ -87,11 +93,11 @@ def main():
             print(f"                   afișat (max, netezit): {err(shown)}")
             gd = gt_departures(folder)
             print(f"  plecări  corect: {len(gd)} la {gd}")
-            print(f"           engine: {len(deps)} la {deps}")
+            print(f"           engine: {len(deps)} la {deps}; dubluri eliminate: {dups}")
         else:
             print(f"  oameni la coadă  YOLO median {np.median(yolo):.0f} ({yolo.min()}–{yolo.max()}), afișat "
                   f"{'cel puțin ' if last['at_least'] else ''}{np.median(shown):.0f}")
-            print(f"  plecări engine: {len(deps)} la {deps}")
+            print(f"  plecări engine: {len(deps)} la {deps}; dubluri eliminate: {dups}")
         print(f"  ultimul eveniment: {json.dumps(last, ensure_ascii=False)}")
 
 
