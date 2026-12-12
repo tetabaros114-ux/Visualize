@@ -1,6 +1,12 @@
 """Compară modulul toilets cu cifrele corecte ale clipurilor sintetice (și raportează cam_queue_demo).
 
     engine/.venv/bin/python -m engine.tools.eval_toilets [--spacing 0.6]
+
+Comparație cu o listă numărată de mână (de ex. Luca), pe un interval din clip:
+    engine/.venv/bin/python -m engine.tools.eval_toilets --cameras cam_queue_real \
+        --start 1180 --end 1500 --truth data/coada/plecari_luca.csv [--tol 3]
+`--truth`: un CSV / text cu câte o plecare pe rând, momentul în secunde din clip (prima coloană;
+merge și m:ss). Potrivire în ordine, cu toleranța `--tol` secunde.
 """
 import argparse
 import csv
@@ -34,10 +40,59 @@ def gt_departures(folder):
     return out
 
 
+def read_truth(path):
+    out = []
+    for line in open(path, encoding="utf-8"):
+        cell = line.strip().split(",")[0].strip()
+        if not cell or cell.startswith("#"):
+            continue
+        try:
+            if ":" in cell:
+                parts = [float(x) for x in cell.split(":")]
+                v = 0.0
+                for x in parts:
+                    v = v * 60 + x
+                out.append(v)
+            else:
+                out.append(float(cell))
+        except ValueError:  # antet
+            continue
+    return sorted(out)
+
+
+def compare(truth, found, tol, end=None):
+    """Potrivire lacomă în ordinea timpului: fiecare plecare corectă cu cea mai apropiată găsită, în ±tol s."""
+    found = sorted(found)
+    used, hits, missed = set(), [], []
+    for t in truth:
+        cands = [(abs(f - t), i) for i, f in enumerate(found) if i not in used and abs(f - t) <= tol]
+        if cands:
+            _, i = min(cands)
+            used.add(i)
+            hits.append((t, found[i]))
+        else:
+            missed.append(t)
+    extra = [f for i, f in enumerate(found) if i not in used]
+    print(f"  față de lista numărată de mână ({len(truth)} plecări, toleranță ±{tol:g} s):")
+    print(f"    potrivite: {len(hits)}   ratate: {len(missed)}   în plus (false): {len(extra)}")
+    if missed:
+        print(f"    ratate la: {missed}")
+    if extra:
+        print(f"    în plus la: {extra}")
+    if end is not None:
+        late = [t for t in truth if t > end - 5]
+        if late:
+            print(f"    atenție: {len(late)} plecări în ultimele 5 s ale intervalului nu pot fi confirmate (depart_hold_s)")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--spacing", type=float)
     ap.add_argument("--cameras", default="cam_queue_few,cam_queue_many,cam_queue_demo")
+    ap.add_argument("--start", type=float)
+    ap.add_argument("--end", type=float)
+    ap.add_argument("--truth")
+    ap.add_argument("--tol", type=float, default=3.0)
     a = ap.parse_args()
     import engine.pipeline as P
 
@@ -66,7 +121,7 @@ def main():
     T.ToiletsModule._depart = spy
 
     for cam in a.cameras.split(","):
-        r = run(cam)
+        r = run(cam, start=a.start, end=a.end)
         ev = [e for e in r["events"] if e["module"] == "toilets"]
         if not ev:
             print(cam, "fără evenimente toilets")
@@ -98,6 +153,8 @@ def main():
             print(f"  oameni la coadă  YOLO median {np.median(yolo):.0f} ({yolo.min()}–{yolo.max()}), afișat "
                   f"{'cel puțin ' if last['at_least'] else ''}{np.median(shown):.0f}")
             print(f"  plecări engine: {len(deps)} la {deps}; dubluri eliminate: {dups}")
+        if a.truth:
+            compare(read_truth(a.truth), deps, a.tol, a.end)
         print(f"  ultimul eveniment: {json.dumps(last, ensure_ascii=False)}")
 
 

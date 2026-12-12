@@ -181,6 +181,34 @@ def test_toilets_duplicate_departure_merged():
     q = mod.queues["Q1"]
     assert (q.served_total, q.duplicates) == (1, 1), (q.served_total, q.duplicates)
 
+
+def _cluster_run(path, extra_empty=0, dt=0.2):
+    """path: listă de (x, y) sau None (omul nu se vede). Zona Q1 = [100..500] × [100..500]."""
+    from engine.modules.toilets import ToiletsModule
+    mod = ToiletsModule("t", ZS, {"queue_shape": "cluster"}, lambda *a: None)
+    tm = TrackManager(ZS)
+    t = 0.0
+    for pt in list(path) + [None] * extra_empty:
+        mod.on_frame(tm.update([Track(1, box(*pt), 0.9)] if pt else [], t, 0, FS))
+        t += dt
+    return mod.queues["Q1"].served_total
+
+
+def test_cluster_exit_and_stay_out_counts():
+    wait = [(300, 400)] * 15                      # 3 s la coadă
+    out = [(300 + 40 * i, 400) for i in range(1, 11)] + [(700, 400)] * 30  # iese și stă 6 s afară
+    assert _cluster_run(wait + out) == 1
+
+
+def test_cluster_short_exit_and_return_not_counted():
+    wait = [(300, 400)] * 15
+    edge = [(520, 400)] * 10 + [(480, 400)] * 30  # 2 s în afara marginii, apoi înapoi
+    assert _cluster_run(wait + edge) == 0
+
+
+def test_cluster_lost_inside_zone_not_counted():
+    assert _cluster_run([(300, 400)] * 20, extra_empty=40) == 0
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

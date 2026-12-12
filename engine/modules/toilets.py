@@ -12,7 +12,11 @@ de servire), emite (type "metric", module "toilets", zone_id = zona):
       "rate_source": "default | blend | measured",
       "est_wait_min": 7.4 }         # oameni / ritm, netezit
 
-**Plecare** (o singură dată pe om):
+**Plecare**, pentru `queue_shape` "cluster" (coadă grămadă, Laziz): un om confirmat iese din zona
+queue și nu revine în ea `depart_hold_s` (5 s); a stat înainte în zonă ≥ `min_in_queue_s`; omul
+pierdut de tracker în zonă nu e o ieșire; linia de servire e opțională și se ignoră.
+
+**Plecare** pentru "line" (o singură dată pe om):
   - trecere netă peste `service_line` în direcția ei: omul ajunge de partea de plecare (la > 12 px
     de linie) și rămâne acolo `depart_confirm_s` (2 s) sau dispare acolo; dacă revine, nu se
     numără. Contează dacă înainte a fost de partea de așteptare SAU a apărut prima dată la
@@ -70,7 +74,11 @@ class _Queue:
         self.first_d: dict[int, float] = {}  # om → distanța față de linie la prima apariție (+ = plecare)
         self.min_d: dict[int, float] = {}    # om → cât de mult a fost de partea de așteptare
         self.served_ids: set[int] = set()
-        self.recent: list[tuple[float, float]] = []  # plecări numărate: (t, poziția pe linie în px)
+        self.recent: list[tuple[float, tuple]] = []  # plecări numărate: (t, picior)
+        # queue_shape "cluster": ieșiri din zonă care așteaptă confirmarea (nu revine depart_hold_s)
+        self.out_pending: dict[int, tuple] = {}   # om → (t ieșire, picior la ieșire)
+        self.lost_pending: dict[int, tuple] = {}  # om ieșit și apoi pierdut → (t ieșire, ultimul picior, t pierdut)
+        self.in_time: dict[int, float] = {}       # om → cât a stat în zonă (cumulat)
         self.people_ema: float | None = None
         self.last_emit = -1e9
         self.first_t: float | None = None
@@ -91,6 +99,9 @@ class ToiletsModule(Module):
         "disappear_px": 60.0,        # la 1920 px lățime
         "people_smooth_s": 2.0,
         "wait_smooth_s": 5.0,
+        "depart_hold_s": 5.0,        # cluster: plecare = iese din zonă și nu revine 5 s
+        "min_in_queue_s": 2.0,       # cluster: a stat în zonă cel puțin atât (nu un trecător pe margine)
+        "return_px": 80.0,           # cluster: un om nou apărut în zonă la < 80 px de unul ieșit și pierdut = a revenit
         "dedup_s": 1.5,              # două plecări la < 1,5 s și < 80 px pe linie = una singură
         "dedup_px": 80.0,            # la 1920 px lățime
         "every_s": 0.5,
@@ -198,8 +209,10 @@ class ToiletsModule(Module):
             if line is not None and (q.axis is None or self._axis_frame != ft.frame_size):
                 self._build_axis(q, zone, line, ft.frame_size)
 
-            # --- plecări (vezi docstring): după partea liniei pe care stă fiecare om
-            if line is not None:
+            # --- plecări (vezi docstring)
+            if shape == "cluster":  # ieșire din zonă fără revenire; linia de servire se ignoră
+                self._cluster_departures(q, ft, px_scale)
+            elif line is not None:  # "line": după partea liniei pe care stă fiecare om
                 self._departures(q, line, ft, px_scale, count_disappear)
 
             # --- oameni la coadă
@@ -262,29 +275,73 @@ class ToiletsModule(Module):
                 q.pending.pop(per.id, None)  # a revenit de partea de așteptare: nu se numără
         for pid, (t0, foot) in list(q.pending.items()):
             if ft.t - t0 >= p["depart_confirm_s"]:
-                self._depart(q, pid, t0, foot, line, ft, px_scale)
+                self._depart(q, pid, t0, foot, ft, px_scale, line)
         for per in ft.ended:
             if per.id not in q.served_ids:
                 if per.id in q.pending:  # a dispărut de partea cealaltă
                     t0, foot = q.pending[per.id]
-                    self._depart(q, per.id, t0, foot, line, ft, px_scale)
+                    self._depart(q, per.id, t0, foot, ft, px_scale, line)
                 elif count_disappear and self._vanished_at_line(per, line, px_scale):
-                    self._depart(q, per.id, per.last_t, per.foot, line, ft, px_scale)
+                    self._depart(q, per.id, per.last_t, per.foot, ft, px_scale, line)
             for dct in (q.pending, q.first_d, q.min_d):
                 dct.pop(per.id, None)
 
-    def _depart(self, q: _Queue, pid: int, t: float, foot, line, ft, px_scale: float):
+    def _cluster_departures(self, q: _Queue, ft, px_scale: float):
+        """queue_shape "cluster": plecare = un om confirmat iese din zona queue (piciorul văzut în
+        afara ei, nu pierdut de tracker în mulțime) și nu revine `depart_hold_s`. Ieșirile scurte și
+        du-te-vino pe margine se anulează la revenire. Dacă omul ieșit e pierdut înainte de termen,
+        se așteaptă în continuare: un om nou apărut în zonă la < `return_px` de el = a revenit."""
+        p = self.params
+        hold = float(p["depart_hold_s"])
+        ended = {per.id for per in ft.ended}
+        for per, z, stay in ft.exited:
+            if z != q.zone_id or per.id in q.served_ids:
+                continue
+            q.in_time[per.id] = q.in_time.get(per.id, 0.0) + stay
+            if per.id in ended:  # pierdut în zonă (ascuns în mulțime): nu e o ieșire
+                continue
+            if q.in_time[per.id] >= p["min_in_queue_s"]:
+                q.out_pending[per.id] = (ft.t, per.foot)
+        for per, z in ft.entered:
+            if z != q.zone_id:
+                continue
+            if per.id in q.out_pending:  # a revenit: du-te-vino pe margine
+                q.out_pending.pop(per.id)
+            elif per.first_t >= ft.t - 1.5 or per.age < 1.5:
+                # om nou în zonă: poate e unul ieșit și pierdut care s-a întors (alt ID)
+                near = [(pid, v) for pid, v in q.lost_pending.items()
+                        if np.hypot(per.foot[0] - v[1][0], per.foot[1] - v[1][1]) < p["return_px"] * px_scale]
+                if near:
+                    q.lost_pending.pop(min(near, key=lambda x: ft.t - x[1][2])[0])
+        for per in ft.ended:
+            if per.id in q.out_pending:
+                t0, _ = q.out_pending.pop(per.id)
+                q.lost_pending[per.id] = (t0, per.foot, ft.t)
+            q.in_time.pop(per.id, None)
+        for store in (q.out_pending, q.lost_pending):
+            for pid, v in list(store.items()):
+                if ft.t - v[0] >= hold:
+                    store.pop(pid)
+                    self._depart(q, pid, v[0], v[1], ft, px_scale)
+
+    def _depart(self, q: _Queue, pid: int, t: float, foot, ft, px_scale: float, line=None):
         """Plecarea omului `pid` la momentul t (timpul clipului), cu piciorul în `foot`. Dacă o
-        plecare numărată e la < dedup_s și < dedup_px pe linie, e același om (track rupt): nu se
-        mai numără."""
+        plecare numărată e la < dedup_s și < dedup_px de ea (de-a lungul liniei de servire, dacă
+        regula e cu linie; altfel în cadru), e același om (track rupt): nu se mai numără."""
         q.pending.pop(pid, None)
         q.served_ids.add(pid)
         p = self.params
-        pos = line.along(foot) * float(np.hypot(line.b[0] - line.a[0], line.b[1] - line.a[1]))
-        if any(abs(t - t1) < p["dedup_s"] and abs(pos - pos1) < p["dedup_px"] * px_scale for t1, pos1 in q.recent):
+
+        def dist(f0, f1):
+            if line is not None:
+                ln = float(np.hypot(line.b[0] - line.a[0], line.b[1] - line.a[1]))
+                return abs(line.along(f0) - line.along(f1)) * ln
+            return float(np.hypot(f0[0] - f1[0], f0[1] - f1[1]))
+
+        if any(abs(t - t1) < p["dedup_s"] and dist(foot, f1) < p["dedup_px"] * px_scale for t1, f1 in q.recent):
             q.duplicates += 1
             return
-        q.recent = [r for r in q.recent if ft.t - r[0] < 10.0] + [(t, pos)]
+        q.recent = [r for r in q.recent if ft.t - r[0] < 10.0] + [(t, tuple(foot))]
         q.served_total += 1
         q.departures.append(self.clock - max(0.0, ft.t - t))
 

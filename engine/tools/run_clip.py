@@ -15,8 +15,14 @@ from ..config import load_cameras, resolve_source
 from ..pipeline import Processor
 
 
-def run(camera_id: str, seconds: float | None = None, video: str | None = None, proc_fps: float | None = None):
-    cfg = load_cameras()[camera_id]
+def run(camera_id: str, seconds: float | None = None, video: str | None = None, proc_fps: float | None = None,
+        start: float | None = None, end: float | None = None):
+    """start / end (secunde în clip) suprascriu start_s / end_s din cameras.json."""
+    cfg = dict(load_cameras()[camera_id])
+    if start is not None:
+        cfg["start_s"] = start
+    if end is not None:
+        cfg["end_s"] = end
     events: list[dict] = []
 
     def emit(type_, module, zone_id, data):
@@ -64,8 +70,10 @@ def main():
     ap.add_argument("--seconds", type=float)
     ap.add_argument("--video")
     ap.add_argument("--json")
+    ap.add_argument("--start", type=float)
+    ap.add_argument("--end", type=float)
     a = ap.parse_args()
-    r = run(a.camera_id, a.seconds, a.video)
+    r = run(a.camera_id, a.seconds, a.video, start=a.start, end=a.end)
     print(f"{r['frames']} cadre procesate, {r['seconds']:.1f} s de clip în {r['wall_s']:.1f} s")
     last = defaultdict(dict)
     for ev in r["events"]:
