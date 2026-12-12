@@ -61,6 +61,10 @@ export default function BarChart({ vals, labels, yMax, yTicks, ths = [], gap = 1
   // eticheta stă deasupra barei; dacă bara e prea sus (n-ar încăpea), stă lângă ea
   const side = v != null && (1 - pct(v) / 100) * ph < 72;
   const nearLeft = cx(act) < 200;
+  // pe ecrane înguste rărim etichetele orelor (o oră „16:22” are nevoie de ~44 px)
+  const ev = bw + gap > 0 ? Math.max(every, Math.ceil(44 / (bw + gap))) : every;
+  // deasupra barei, eticheta e centrată; lângă margini se aliniază spre interior, ca să nu iasă din card
+  const edge = side ? "" : cx(act) > w - 130 ? "er" : cx(act) < 130 ? "el" : "";
 
   return (
     <div className="chart" style={{ minHeight }}>
@@ -102,7 +106,7 @@ export default function BarChart({ vals, labels, yMax, yTicks, ths = [], gap = 1
         </div>
         {v != null && w > 0 && (
           <div
-            className={`tip ${side ? `side ${nearLeft ? "right" : ""}` : ""}`}
+            className={`tip ${side ? `side ${nearLeft ? "right" : ""}` : edge}`}
             style={side ? { left: cx(act), top: `${100 - pct(v)}%` } : { left: cx(act), bottom: `${pct(v)}%` }}
             aria-live="polite"
           >
@@ -124,7 +128,7 @@ export default function BarChart({ vals, labels, yMax, yTicks, ths = [], gap = 1
       <div className="ch-xw" aria-hidden>
         <div className="ch-x" style={{ gap }}>
           {labels.map((l, i) => (
-            <span key={i}>{i % every === 0 ? l : ""}</span>
+            <span key={i}>{i % ev === 0 ? l : ""}</span>
           ))}
         </div>
       </div>

@@ -333,6 +333,8 @@ html[data-status="blue"] .sq.sm.green { background: #a9d6e8; }
 .org .tip .v { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 8px; }
 .org .tip .v small { font-weight: 500; font-size: 11.5px; color: var(--o-text-2); }
 .org .tip.hide { opacity: 0; filter: blur(4px); }
+.org .tip.er { transform: translate(calc(-100% + 20px), calc(-100% - 16px)); }
+.org .tip.el { transform: translate(-20px, calc(-100% - 16px)); }
 .org .tip.side { transform: translate(calc(-100% - 16px), -50%); }
 .org .tip.side.right { transform: translate(16px, -50%); }
 
@@ -453,6 +455,13 @@ html[data-status="blue"] .sq.sm.green { background: #a9d6e8; }
 .org .mz-facts dt { font-size: 11.5px; color: var(--o-text-3); }
 .org .mz-facts dd { margin: 4px 0 0; font-weight: 600; font-size: 14px; }
 
+.org .cc-z { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* ============ PAGINA TOALETE ============ */
+.org .toil-card { padding: 24px; flex: none; }
+.org .toil-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.org .toil-card a.tcell:hover { color: var(--electric); }
+
 /* ============ PAGINA ALERTE ============ */
 .org .al-tools { flex: none; gap: 8px; flex-wrap: wrap; }
 .org .al-tools .seg > button { min-width: 0; padding: 0 10px; }
@@ -558,4 +567,6 @@ html[data-status="blue"] .sq.sm.green { background: #a9d6e8; }
   .org .cam-tools .note-priv { order: 3; width: 100%; }
   .org .cam-one .cam-img { max-height: none; min-height: 0; }
   .org .drawer { padding: 16px; gap: 16px; }
+  .org .toil-sub, .org .cc-z { display: none; }
+  .org .cc .hd { flex-wrap: wrap; height: auto; row-gap: 8px; }
 }

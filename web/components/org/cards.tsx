@@ -227,7 +227,7 @@ export function DensityChartCard({ zones, i }: { zones: Zone[]; i: number }) {
               </span>
             )}
           </span>
-          <span className="t3 fw5 s13" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <span className="t3 fw5 s13 cc-z">
             {z.name}
             {SEP}
             {z.cam}
