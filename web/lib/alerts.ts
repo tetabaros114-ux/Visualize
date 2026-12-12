@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { engineUrl, type EngineEvent } from "./engine";
-import { REPLAY } from "./replay";
+import { REPLAY, replayGet, replayPost } from "./replay";
 
 /* Alertele organizatorului, din engine (engine/alerts.py, design/flo_v3/DATE_ENGINE.md):
    - GET  /alerts               alertele de azi, cu starea și istoricul stărilor;
@@ -109,15 +109,14 @@ function upsert(a: Alert) {
 let skipUntil = 0; // după o eroare (engine fără /alerts), reîncercăm mai rar
 async function load(force = false) {
   if (!force && Date.now() < skipUntil) return;
-  if (REPLAY) {
-    store = { ...store, loaded: true };
-    emit();
-    return;
-  }
   try {
-    const r = await fetch(engineUrl() + "/alerts", { cache: "no-store" });
-    if (!r.ok) throw new Error(String(r.status));
-    const body = (await r.json()) as { alerts: Alert[] };
+    let body: { alerts: Alert[] };
+    if (REPLAY) body = await replayGet<{ alerts: Alert[] }>("/alerts");
+    else {
+      const r = await fetch(engineUrl() + "/alerts", { cache: "no-store" });
+      if (!r.ok) throw new Error(String(r.status));
+      body = (await r.json()) as { alerts: Alert[] };
+    }
     store = { available: true, loaded: true, alerts: sortNewest(body.alerts ?? []) };
   } catch {
     // engine-ul încă fără /alerts (sau oprit): lista rămâne cum era
@@ -156,6 +155,10 @@ export async function setAlertStatus(id: string, status: AlertStatus) {
     upsert({ ...a, status, closed, history: [...a.history, { status, ts: Date.now() / 1000 }] });
   }
   try {
+    if (REPLAY) {
+      upsert(await replayPost<Alert>(`/alerts/${encodeURIComponent(id)}/status`, { status, by: "Organizator" }));
+      return;
+    }
     const r = await fetch(`${engineUrl()}/alerts/${encodeURIComponent(id)}/status`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

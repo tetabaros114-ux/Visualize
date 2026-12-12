@@ -6,8 +6,8 @@ import { REPLAY, replayCameras } from "./replay";
 
 /* Datele platformei organizatorului, toate din engine: lista camerelor (citită o singură dată la
    câteva secunde, pentru toate componentele), zonele urmărite (mulțime + cozi) și numele lor din
-   cameras.json (`public_name`). Camerele primesc o etichetă scurtă „Cam N”, după ordinea din
-   cameras.json (doar cele din demo sau pornite). */
+   cameras.json (`public_name`). Camerele primesc o etichetă scurtă „Cam N”: întâi cele care
+   merg, apoi cele din demo oprite, fiecare grup în ordinea din cameras.json. */
 
 type CamInfo = CameraInfo & { demo?: boolean; zones?: { id: string; type: string }[] };
 
@@ -86,9 +86,11 @@ export function waitLevel(min: number): Level {
   return min <= 5 ? "green" : min <= 10 ? "yellow" : "red";
 }
 
+/** Camerele arătate: întâi cele care merg, apoi cele din demo oprite (ordinea din cameras.json). */
+export const shownOf = (list: CamInfo[]) => [...list.filter((c) => c.running), ...list.filter((c) => !c.running && c.demo)];
+
 export function camLabelOf(list: CamInfo[], id: string) {
-  const shown = list.filter((c) => c.running || c.demo);
-  const i = shown.findIndex((c) => c.id === id);
+  const i = shownOf(list).findIndex((c) => c.id === id);
   return i >= 0 ? `Cam ${i + 1}` : id;
 }
 
@@ -162,7 +164,7 @@ export function useOrg(tick = 1000) {
   const zones = zonesFrom(latest, list, now);
   const metrics = Object.values(latest).filter((e) => e.type !== "alert");
   const lastTs = metrics.reduce((m, e) => Math.max(m, e.ts), 0);
-  const shown = list.filter((c) => c.running || c.demo);
+  const shown = shownOf(list);
   return {
     connected,
     latest,

@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { engineUrl } from "./engine";
-import { REPLAY } from "./replay";
+import { REPLAY, replayGet } from "./replay";
 
 /* Datele noi ale engine-ului pentru platforma organizatorului (design/flo_v3/DATE_ENGINE.md):
    - GET /history?minutes=N  valori pe minut pe zone (mulțime, cozi): graficele, variațiile „față de
@@ -35,17 +35,18 @@ function poller<T>(url: () => string, everyMs: number) {
   let skipUntil = 0; // după un răspuns de eroare (engine fără endpoint), reîncercăm mai rar
   const load = async () => {
     if (Date.now() < skipUntil) return;
-    if (REPLAY) {
-      state = { available: false, loaded: true, data: null };
-    } else {
-      try {
+    try {
+      let data: T;
+      if (REPLAY) data = await replayGet<T>(url()); // înregistrat de record_replay (lipsește = ca un 404)
+      else {
         const r = await fetch(engineUrl() + url(), { cache: "no-store" });
         if (!r.ok) throw new Error(String(r.status));
-        state = { available: true, loaded: true, data: (await r.json()) as T };
-      } catch {
-        skipUntil = Date.now() + 30_000;
-        state = { ...state, loaded: true, available: state.data != null && state.available };
+        data = (await r.json()) as T;
       }
+      state = { available: true, loaded: true, data };
+    } catch {
+      skipUntil = Date.now() + (REPLAY ? 600_000 : 30_000);
+      state = { ...state, loaded: true, available: state.data != null && state.available };
     }
     ls.forEach((l) => l());
   };

@@ -50,3 +50,32 @@ export const PREF = {
   sound: "vz-ops-sound", // „1” = sunet la alertele noi
   status: "vz-ops-status", // „blue” = culorile de stare doar din albastrurile paletei
 } as const;
+
+/* ---------- un parametru din adresa paginii (?cam=, ?id=), citit și schimbat fără reîncărcare ---------- */
+const qListeners = new Set<() => void>();
+function subscribeQuery(l: () => void) {
+  qListeners.add(l);
+  window.addEventListener("popstate", l);
+  return () => {
+    qListeners.delete(l);
+    window.removeEventListener("popstate", l);
+  };
+}
+
+/** Valoarea lui `?key=` (null dacă lipsește); pe server: null. */
+export function useQuery(key: string): string | null {
+  return useSyncExternalStore(
+    subscribeQuery,
+    () => new URLSearchParams(window.location.search).get(key),
+    () => null,
+  );
+}
+
+/** Pune sau scoate `?key=` din adresă (fără o intrare nouă în istoric, fără reîncărcare). */
+export function setQuery(key: string, value: string | null) {
+  const u = new URL(window.location.href);
+  if (value == null) u.searchParams.delete(key);
+  else u.searchParams.set(key, value);
+  window.history.replaceState(window.history.state, "", u);
+  qListeners.forEach((l) => l());
+}
