@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import LevelPill, { CROWD_LEVELS, NO_DATA, TONE_ICON, type Level } from "@/components/LevelPill";
-import LiveDot from "@/components/LiveDot";
-import { EASE } from "@/components/vz";
+import { ArrowRight, Toilet, Users, Utensils, WifiOff } from "@/components/icons";
+import { CROWD_LEVELS, NO_DATA, type Level } from "@/components/LevelPill";
+import { LABEL, segItem, SEG_D } from "@/components/styles";
+import { AnimatedNumber, EmptyState, LiveBadge, Skeleton, StatusPill } from "@/components/ui";
 import {
   eventsOf,
   isFresh,
@@ -27,12 +28,12 @@ import {
 const WAIT_OK_MIN = 5;
 const WAIT_LONG_MIN = 10;
 
-/* Accentul festivalului, din --w-accent: text mai deschis (contrast pe închis), fond slab, inel. */
-const ACC_TEXT = "text-[color-mix(in_oklab,var(--w-accent)_55%,white)]";
-const ACC_SOFT = "bg-[color-mix(in_oklab,var(--w-accent)_22%,transparent)]";
-const ACC_RING = "ring-[color-mix(in_oklab,var(--w-accent)_85%,transparent)]";
+/* Accentul festivalului (--w-accent, implicit Electric Blue): doar pentru acțiune („Vezi tot”) și focus;
+   ca text pe graphite e luminat puțin, pentru contrast. Evidențierea („Cel mai rapid”) e Arctic Blue. */
+const ACC_TEXT = "text-[color-mix(in_oklab,var(--w-accent)_70%,white)]";
 
-const SURFACE = "rounded-[20px] bg-white/[0.06] ring-1 ring-inset ring-white/[0.08]";
+/* Suprafețele sunt opace (#232326): aplicația gazdă poate avea textură dedesubt. */
+const SURFACE = "rounded-[20px] border border-hair-d bg-surface";
 
 function waitLevel(min: number | null): Level | null {
   if (min == null) return null;
@@ -96,31 +97,13 @@ function updatedText(ago: number | null) {
   return `Ultima actualizare acum ${Math.round(ago / 60)} min`;
 }
 
-function LiveBadge({ live }: { live: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold tracking-[0.08em] text-polar/80">
-      <LiveDot live={live} />
-      {live ? "LIVE" : "DATE VECHI"}
-    </span>
-  );
-}
+/* ---------- piese ---------- */
 
-function KindIcon({ kind, size = "size-11" }: { kind?: string | null; size?: string }) {
+function KindIcon({ kind }: { kind?: string | null }) {
+  const I = kind === "food" ? Utensils : kind === "crowd" ? Users : Toilet;
   return (
-    <span className={`grid shrink-0 place-items-center rounded-2xl text-[13px] font-bold ${ACC_SOFT} ${ACC_TEXT} ${size}`} aria-hidden>
-      {kind === "food" ? (
-        <svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <path d="M4 11h16a8 8 0 0 1-16 0zM8 7c0-1.5 1-2 1-3.5M12 7c0-1.5 1-2 1-3.5M16 7c0-1.5 1-2 1-3.5" />
-        </svg>
-      ) : kind === "crowd" ? (
-        <svg viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="8" cy="8" r="2.5" />
-          <circle cx="16" cy="8" r="2.5" />
-          <path d="M3.5 18c.5-2.8 2.2-4.5 4.5-4.5s4 1.7 4.5 4.5M11.5 18c.5-2.8 2.2-4.5 4.5-4.5s4 1.7 4.5 4.5" />
-        </svg>
-      ) : (
-        "WC"
-      )}
+    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2 text-arctic" aria-hidden>
+      <I size={20} />
     </span>
   );
 }
@@ -132,7 +115,7 @@ function LevelBar({ level }: { level: CrowdData["level"] | null }) {
   return (
     <div aria-hidden className="grid grid-cols-3 gap-1">
       {[1, 2, 3].map((i) => (
-        <span key={i} className={`h-1.5 rounded-full transition-colors duration-500 ${i <= n ? fill : "bg-white/10"}`} />
+        <span key={i} className={`h-1.5 rounded-full transition-colors duration-300 ease-out ${i <= n ? fill : "bg-white/[0.08]"}`} />
       ))}
     </div>
   );
@@ -140,11 +123,23 @@ function LevelBar({ level }: { level: CrowdData["level"] | null }) {
 
 function OfflineNote() {
   return (
-    <p role="status" className="flex items-center gap-2 rounded-2xl bg-warning px-4 py-3 text-sm font-medium text-graphite">
-      <svg viewBox="0 0 16 16" className="size-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
-        <path d={TONE_ICON.warning} />
-      </svg>
+    <p role="status" className="flex items-center gap-2 rounded-2xl bg-warning px-4 py-3 text-14 font-semibold text-graphite">
+      <WifiOff size={16} strokeWidth={2} className="shrink-0" />
       Fără conexiune. Cifrele pot fi vechi.
+    </p>
+  );
+}
+
+function Minutes({ min, size = "text-56" }: { min: number | null; size?: string }) {
+  const w = waitParts(min);
+  return (
+    <p className="flex items-baseline gap-1">
+      {min != null && min >= 1 ? (
+        <AnimatedNumber value={Math.round(min)} className={`${size} font-semibold tracking-[-0.02em]`} />
+      ) : (
+        <span className={`${size} font-semibold tracking-[-0.02em] tabular-nums`}>{w.value}</span>
+      )}
+      {w.unit && <span className="text-20 text-fg-2">{w.unit}</span>}
     </p>
   );
 }
@@ -155,67 +150,72 @@ function FanCard({ onOpen }: { onOpen: () => void }) {
   const { connected, queues, crowds, ago, loading, live } = useWidgetData();
   const fastest = queues.find((q) => q.fresh && q.kind === "toilets" && q.data.est_wait_min != null) ?? queues.find((q) => q.fresh);
   const zone = crowds.find((c) => c.fresh);
-  const wait = fastest ? waitParts(fastest.data.est_wait_min) : null;
+  const lvl = fastest ? waitLevel(fastest.data.est_wait_min) : null;
 
   return (
     <button
       type="button"
       onClick={onOpen}
       aria-label="Acum la festival: deschide cozile și aglomerația"
-      className={`group block w-full p-4 text-left transition-[scale,background-color] duration-[180ms] ${EASE} hover:bg-white/[0.08] active:scale-[0.98] active:duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--w-accent)] ${SURFACE}`}
+      className={`group block w-full p-4 text-left transition-[border-color,scale] duration-200 ease-out hover:border-white/[0.16] active:scale-[0.98] active:duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--w-accent)] ${SURFACE}`}
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[17px] font-semibold">Acum la festival</h2>
-        <LiveBadge live={live || loading} />
+        <h2 className={`${LABEL} text-fg-2`}>Acum la festival</h2>
+        <LiveBadge dark live={live || loading} label={live || loading ? "Live" : "Date vechi"} />
       </div>
 
       {loading ? (
-        <div className="mt-3 space-y-2">
-          <div className="h-14 animate-pulse rounded-2xl bg-white/[0.05]" />
-          <div className="h-14 animate-pulse rounded-2xl bg-white/[0.05]" />
+        <div className="mt-4 space-y-3">
+          <Skeleton dark className="h-10 w-2/3" />
+          <Skeleton dark className="h-14 w-1/3" />
+          <Skeleton dark className="h-10 w-full" />
         </div>
       ) : (
-        <div className="mt-3 divide-y divide-white/[0.07]">
-          {/* rândul Cozi: cea mai rapidă coadă la toalete */}
-          <div className="flex items-center gap-3 pb-3">
-            <KindIcon kind={fastest?.kind} size="size-10" />
+        <>
+          {/* cea mai rapidă coadă la toalete */}
+          <div className="mt-4 flex items-center gap-3">
+            <KindIcon kind={fastest?.kind} />
             <div className="min-w-0 flex-1">
-              <p className="text-xs text-polar/55">{fastest?.data.est_wait_min != null && fastest.kind === "toilets" ? "Cea mai rapidă coadă" : "Coada"}</p>
-              <p className="truncate font-medium">{fastest ? fastest.name : "Nicio coadă urmărită acum"}</p>
+              <p className="text-12 text-fg-2">{fastest?.data.est_wait_min != null && fastest.kind === "toilets" ? "Cea mai rapidă coadă" : "Coada"}</p>
+              <p className="truncate text-16 font-semibold">{fastest ? fastest.name : "Nicio coadă urmărită acum"}</p>
             </div>
-            {fastest &&
-              (fastest.data.est_wait_min != null ? (
-                <p className="shrink-0 text-right">
-                  <span className="text-[28px] font-bold leading-none tracking-[-0.025em] tabular-nums">{wait?.value}</span>
-                  <span className="ml-1 text-sm text-polar/55">{wait?.unit}</span>
-                </p>
+          </div>
+          {fastest && (
+            <div className="mt-3 flex items-end justify-between gap-3">
+              {fastest.data.est_wait_min != null ? (
+                <Minutes min={fastest.data.est_wait_min} />
               ) : (
-                <p className="shrink-0 text-right text-sm text-polar/70">
-                  <span className="text-[22px] font-bold tabular-nums text-polar">{fastest.data.people}</span> {peopleWord(fastest.data.people)}
+                <p className="flex items-baseline gap-2">
+                  <AnimatedNumber value={fastest.data.people} className="text-56 font-semibold tracking-[-0.02em]" />
+                  <span className="text-16 text-fg-2">{peopleWord(fastest.data.people)} așteaptă</span>
                 </p>
-              ))}
-          </div>
-          {/* rândul Aglomerație: zona principală și nivelul ei */}
-          <div className="flex items-center gap-3 pt-3">
-            <KindIcon kind="crowd" size="size-10" />
-            <div className="min-w-0 flex-1">
-              <p className="text-xs text-polar/55">Aglomerație</p>
-              <p className="truncate font-medium">{zone ? zone.name : "Fără date"}</p>
+              )}
+              {lvl && <StatusPill tone={lvl.tone} label={lvl.label} />}
             </div>
-            <LevelPill level={zone?.data.level ? CROWD_LEVELS[zone.data.level] : NO_DATA} />
+          )}
+
+          {/* zona principală și nivelul ei */}
+          <div className="mt-4 flex items-center gap-3 border-t border-hair-d pt-4">
+            <KindIcon kind="crowd" />
+            <div className="min-w-0 flex-1">
+              <p className="text-12 text-fg-2">Aglomerație</p>
+              <p className="truncate text-16 font-semibold">{zone ? zone.name : "Fără date"}</p>
+            </div>
+            {(() => {
+              const l = zone?.data.level ? CROWD_LEVELS[zone.data.level] : NO_DATA;
+              return <StatusPill tone={l.tone} label={l.label} />;
+            })()}
           </div>
-        </div>
+        </>
       )}
 
-      <div className="mt-3 flex items-center justify-between text-xs">
-        <span className="text-polar/55" aria-live="polite">
+      <div className="mt-4 flex items-center justify-between border-t border-hair-d pt-3 text-12">
+        <span className="text-fg-2" aria-live="polite">
           {connected ? updatedText(ago) : "Fără conexiune"}
         </span>
-        <span className={`inline-flex items-center gap-1 text-[13px] font-semibold ${ACC_TEXT}`}>
+        <span className={`inline-flex items-center gap-1 text-14 font-semibold ${ACC_TEXT}`}>
           Vezi tot
-          <svg viewBox="0 0 24 24" className={`size-4 transition-transform duration-300 ${EASE} group-hover:translate-x-[3px]`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M5 12h14M13 6l6 6-6 6" />
-          </svg>
+          <ArrowRight size={16} className="transition-transform duration-200 ease-out group-hover:translate-x-0.5" />
         </span>
       </div>
     </button>
@@ -239,7 +239,7 @@ function FanFull() {
       {!connected && !loading && <OfflineNote />}
 
       <div className="flex items-center justify-between gap-3">
-        <div role="tablist" aria-label="Ce vezi" className="flex flex-1 rounded-full bg-white/[0.06] p-1">
+        <div role="tablist" aria-label="Ce vezi" className={`${SEG_D} flex-1`}>
           {tabs.map((t) => {
             const on = t.id === tab;
             return (
@@ -259,70 +259,69 @@ function FanFull() {
                     document.getElementById(`tab-${next}`)?.focus();
                   }
                 }}
-                className={`flex-1 rounded-full px-3 py-2 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--w-accent)] ${
-                  on ? "bg-polar text-graphite shadow-[0_1px_2px_rgba(0,0,0,0.3)]" : "text-polar/70 hover:text-polar"
-                }`}
+                className={`${segItem(on, true)} flex-1 justify-center`}
               >
                 {t.label}
-                {t.count > 0 && <span className={`ml-1.5 tabular-nums ${on ? "text-graphite/50" : "text-polar/40"}`}>{t.count}</span>}
+                {t.count > 0 && <span className={`tabular-nums ${on ? "text-graphite/50" : "text-fg-3"}`}>{t.count}</span>}
               </button>
             );
           })}
         </div>
-        <LiveBadge live={live || loading} />
+        <LiveBadge dark live={live || loading} label={live || loading ? "Live" : "Date vechi"} />
       </div>
 
       {loading ? (
-        [0, 1, 2].map((i) => <div key={i} className="h-32 animate-pulse rounded-[20px] bg-white/[0.05]" />)
+        [0, 1, 2].map((i) => (
+          <div key={i} className={`space-y-3 p-4 ${SURFACE}`}>
+            <Skeleton dark className="h-10 w-2/3" />
+            <Skeleton dark className="h-14 w-1/3" />
+          </div>
+        ))
       ) : tab === "queues" ? (
         <section id="panou-queues" role="tabpanel" aria-labelledby="tab-queues" className="flex flex-col gap-3">
           {queues.length === 0 ? (
-            <p className={`px-5 py-8 text-center text-polar/60 ${SURFACE}`}>Nicio coadă urmărită acum.</p>
+            <div className={`p-4 ${SURFACE}`}>
+              <EmptyState dark compact title="Nicio coadă urmărită acum" text="Revino peste câteva minute." />
+            </div>
           ) : (
             queues.map((q) => {
               const best = isFastest(q);
-              const wait = waitParts(q.data.est_wait_min);
               const lvl = q.fresh ? waitLevel(q.data.est_wait_min) : NO_DATA;
               const noTime = q.fresh && q.data.rate_source === "off";
               return (
                 <article
                   key={`${q.camera_id}|${q.zone_id}`}
-                  className={`p-4 ${SURFACE} ${best ? `ring-2 ${ACC_RING}` : ""} ${q.fresh ? "" : "opacity-60"}`}
+                  className={`p-4 motion-safe:animate-fade-in ${SURFACE} ${best ? "border-arctic/40" : ""} ${q.fresh ? "" : "opacity-60"}`}
                 >
                   <div className="flex items-start gap-3">
                     <KindIcon kind={q.kind} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <h3 className="font-semibold leading-snug">{q.name}</h3>
-                        {best && (
-                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${ACC_SOFT} ${ACC_TEXT}`}>Cel mai rapid</span>
-                        )}
+                        <h3 className="text-16 font-semibold">{q.name}</h3>
+                        {best && <span className="rounded-full bg-arctic px-2 py-0.5 text-12 font-semibold text-graphite">Cel mai rapid</span>}
                       </div>
-                      {q.landmark && <p className="text-[13px] text-polar/55">{q.landmark}</p>}
+                      {q.landmark && <p className="text-14 text-fg-2">{q.landmark}</p>}
                     </div>
                   </div>
-                  <div className="mt-3 flex items-end justify-between gap-3">
+                  <div className="mt-4 flex items-end justify-between gap-3">
                     {noTime ? (
                       /* coadă fără timp estimat (ritmul nu se poate măsura): doar câți oameni așteaptă */
-                      <p>
-                        {q.data.at_least && <span className="block text-[13px] text-polar/55">cel puțin</span>}
-                        <span className="text-[40px] font-bold leading-none tracking-[-0.025em] tabular-nums">{q.data.people}</span>
-                        <span className="ml-1.5 text-sm text-polar/60">{peopleWord(q.data.people)} așteaptă</span>
-                      </p>
+                      <div>
+                        {q.data.at_least && <p className="text-14 text-fg-2">cel puțin</p>}
+                        <p className="flex items-baseline gap-2">
+                          <AnimatedNumber value={q.data.people} className="text-56 font-semibold tracking-[-0.02em]" />
+                          <span className="text-16 text-fg-2">{peopleWord(q.data.people)} așteaptă</span>
+                        </p>
+                      </div>
                     ) : (
                       <div>
-                        <p>
-                          <span className="text-[40px] font-bold leading-none tracking-[-0.025em] tabular-nums">{q.fresh ? wait.value : "–"}</span>
-                          {q.fresh && wait.unit && <span className="ml-1 text-base text-polar/55">{wait.unit}</span>}
-                        </p>
+                        {q.fresh ? <Minutes min={q.data.est_wait_min} /> : <p className="text-56 font-semibold text-fg-3">–</p>}
                         {q.fresh && (
-                          <p className="mt-1 text-[13px] text-polar/55">
-                            {`${q.data.at_least ? "cel puțin " : ""}${q.data.people} ${peopleWord(q.data.people)} la coadă`}
-                          </p>
+                          <p className="mt-1 text-14 text-fg-2">{`${q.data.at_least ? "cel puțin " : ""}${q.data.people} ${peopleWord(q.data.people)} la coadă`}</p>
                         )}
                       </div>
                     )}
-                    {lvl && <LevelPill level={lvl} />}
+                    {lvl && <StatusPill tone={lvl.tone} label={lvl.label} />}
                   </div>
                 </article>
               );
@@ -332,23 +331,26 @@ function FanFull() {
       ) : (
         <section id="panou-crowd" role="tabpanel" aria-labelledby="tab-crowd" className="flex flex-col gap-3">
           {crowds.length === 0 ? (
-            <p className={`px-5 py-8 text-center text-polar/60 ${SURFACE}`}>Încă nu avem date de aglomerație.</p>
+            <div className={`p-4 ${SURFACE}`}>
+              <EmptyState dark compact title="Încă nu avem date de aglomerație" text="Revino peste câteva minute." />
+            </div>
           ) : (
             crowds.map((c) => {
               const level = c.fresh && c.data.level ? c.data.level : null;
+              const l = level ? CROWD_LEVELS[level] : NO_DATA;
               return (
-                <article key={`${c.camera_id}|${c.zone_id}`} className={`p-4 ${SURFACE} ${c.fresh ? "" : "opacity-60"}`}>
+                <article key={`${c.camera_id}|${c.zone_id}`} className={`p-4 motion-safe:animate-fade-in ${SURFACE} ${c.fresh ? "" : "opacity-60"}`}>
                   <div className="flex items-center gap-3">
                     <KindIcon kind="crowd" />
                     <div className="min-w-0 flex-1">
-                      <h3 className="truncate font-semibold">{c.name}</h3>
-                      {c.landmark && <p className="text-[13px] text-polar/55">{c.landmark}</p>}
+                      <h3 className="truncate text-16 font-semibold">{c.name}</h3>
+                      {c.landmark && <p className="text-14 text-fg-2">{c.landmark}</p>}
                     </div>
-                    <LevelPill level={level ? CROWD_LEVELS[level] : NO_DATA} />
+                    <StatusPill tone={l.tone} label={l.label} />
                   </div>
                   <div className="mt-4">
                     <LevelBar level={level} />
-                    <div className="mt-1.5 flex justify-between text-[11px] text-polar/45">
+                    <div className="mt-2 flex justify-between text-12 text-fg-3">
                       <span>Liber</span>
                       <span>Aglomerat</span>
                       <span>Foarte aglomerat</span>
@@ -361,11 +363,11 @@ function FanFull() {
         </section>
       )}
 
-      <footer className="flex flex-col items-center gap-1 pt-1 text-xs text-polar/50">
+      <footer className="flex flex-col items-center gap-1 pt-2 text-12 text-fg-2">
         <span aria-live="polite">{connected ? updatedText(ago) : "Fără conexiune"}</span>
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/icon-white.svg" alt="" className="size-3 opacity-70" />
+          <img src="/brand/icon-color.svg" alt="" className="h-3 w-auto" />
           Date live: VISUALIZE · doar cifre, fără imagini
         </span>
       </footer>

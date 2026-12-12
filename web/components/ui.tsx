@@ -143,12 +143,29 @@ export function AnimatedNumber({
 
 /** Pattern-ul din Brand Sheets (foaia „white on black”, originalul lui Flo) ca textură discretă, 6%.
  *  Doar pe graphite și doar în zone fără text sau cifre: cine îl folosește îi dă poziția și masca. */
-export function BrandPattern({ className = "", size = 720, style }: { className?: string; size?: number; style?: React.CSSProperties }) {
+export function BrandPattern({
+  className = "",
+  size = 720,
+  opacity = 0.06,
+  style,
+}: {
+  className?: string;
+  size?: number;
+  /** între 0,04 și 0,08 (regula lui Flo) */
+  opacity?: number;
+  style?: React.CSSProperties;
+}) {
   return (
     <div
       aria-hidden
-      className={`pointer-events-none absolute opacity-[0.06] ${className}`}
-      style={{ backgroundImage: "url(/brand/pattern-white.png)", backgroundSize: `${size}px`, backgroundRepeat: "repeat", ...style }}
+      className={`pointer-events-none absolute ${className}`}
+      style={{
+        backgroundImage: "url(/brand/pattern-white.png)",
+        backgroundSize: `${size}px`,
+        backgroundRepeat: "repeat",
+        opacity: Math.min(0.08, Math.max(0.04, opacity)),
+        ...style,
+      }}
     />
   );
 }

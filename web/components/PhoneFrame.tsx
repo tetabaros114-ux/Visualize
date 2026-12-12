@@ -2,7 +2,7 @@
 
 import { useNow } from "@/lib/engine";
 
-/** Un telefon de tip iPhone desenat în CSS/SVG (fără logo): ramă de titan, butoane laterale, Dynamic
+/** Un telefon de tip iPhone desenat în CSS/SVG (fără logo; ora în Outfit, ca restul): ramă de titan, butoane laterale, Dynamic
  *  Island, bara de status (ora reală, semnal, Wi-Fi, baterie) și indicatorul de jos. Ecranul are
  *  390 × 844 (mărimea de lucru din specificație); `scale` micșorează tot telefonul, cu tot cu locul
  *  ocupat în pagină. Conținutul ecranului vine în `children` și începe sub bara de status (54 px). */
@@ -23,14 +23,14 @@ export default function PhoneFrame({ children, scale = 0.82, screenBg = "#000" }
         <span aria-hidden className={`${side} -right-[3px] top-[236px] h-[102px] rounded-r-[3px]`} />
 
         {/* rama de titan → bezelul negru → ecranul */}
-        <div className="absolute inset-0 rounded-[66px] bg-[linear-gradient(140deg,#6c6c72_0%,#38383c_18%,#222225_50%,#3c3c41_82%,#76767c_100%)] p-[4px] shadow-[0_0_0_1px_rgba(0,0,0,0.55),0_50px_90px_-30px_rgba(29,29,31,0.55),0_24px_40px_-24px_rgba(29,29,31,0.5)]">
+        <div className="absolute inset-0 rounded-[66px] bg-[linear-gradient(140deg,#6c6c72_0%,#38383c_18%,#222225_50%,#3c3c41_82%,#76767c_100%)] p-[4px] shadow-[0_0_0_1px_rgba(0,0,0,0.5),0_24px_48px_-28px_rgba(29,29,31,0.45)]">
           <div className="h-full w-full rounded-[62px] bg-black p-[8px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
             <div className="relative h-[844px] w-[390px] overflow-hidden rounded-[54px]" style={{ background: screenBg }}>
               {children}
 
               {/* bara de status */}
               <div className="pointer-events-none absolute inset-x-0 top-0 z-40 flex h-[54px] items-center justify-between px-[30px] pt-[6px] text-white">
-                <span className="w-[84px] text-center text-[17px] font-semibold tracking-[-0.01em] tabular-nums" style={{ fontFamily: "ui-sans-serif, -apple-system, system-ui, sans-serif" }} suppressHydrationWarning>
+                <span className="w-[84px] text-center text-16 font-semibold tabular-nums" suppressHydrationWarning>
                   {time}
                 </span>
                 <span className="flex w-[84px] items-center justify-center gap-[6px]" aria-hidden>

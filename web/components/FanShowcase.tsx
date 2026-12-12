@@ -2,54 +2,74 @@
 
 import { useEffect, useRef, useState } from "react";
 import { WIDGET_MSG, type WidgetMessage } from "@/components/FanEmbed";
+import { Bell, Calendar, ChevronLeft, Clock, EyeOff, House, Map as MapIcon, MapPin, Ticket, Users } from "@/components/icons";
 import PhoneFrame from "@/components/PhoneFrame";
-import { CARD_LIGHT, EASE, EYEBROW } from "@/components/vz";
+import { CARD_L, CONTAINER, LABEL } from "@/components/styles";
+import { BrandPattern } from "@/components/ui";
 
-/* Experiența fanului (/fan): widget-ul VISUALIZE în aplicația unui festival INVENTAT („Echovale”,
-   fără numele sau logo-ul unui festival real), într-un telefon desenat în CSS. Pe ecranul principal
-   al aplicației stă cardul (iframe /embed/fan?view=card); apăsarea lui deschide ecranul întreg
-   (iframe /embed/fan?view=full), cu bara de sus a aplicației gazdă („←”). Accentul se poate comuta
-   între culoarea festivalului și a VISUALIZE, ca să se vadă personalizarea. */
+/* Experiența fanului (/fan): widget-ul VISUALIZE în aplicația unui festival INVENTAT („Echovale”, fără
+   numele sau logo-ul unui festival real), într-un telefon desenat în CSS, mare și centrat. Aplicația
+   folosește identitatea VISUALIZE (paleta, Outfit, pattern-ul din Brand Sheets ca textură, doar în
+   colțul header-ului fără text). Cardul (iframe /embed/fan?view=card) deschide ecranul întreg
+   (iframe /embed/fan?view=full), cu bara de sus a aplicației gazdă („‹”). */
 
-const APP_BG = "#131217";
-/** Culoarea aplicației gazdă (festivalul inventat); widget-ul o ia doar dacă accentul e al festivalului. */
-const FEST = "#7c5cff";
-const ACCENTS = [
-  { id: "7c5cff", label: "Echovale (festivalul)" },
-  { id: "0e84f2", label: "VISUALIZE" },
-];
+const ACCENT = "0e84f2";
 
-/** Logo-ul festivalului inventat: trei arce, ca un ecou. */
-function EchovaleMark({ color }: { color: string }) {
+/** Semnul festivalului inventat: un punct și unde, ca un ecou. */
+function EchovaleMark() {
   return (
-    <svg viewBox="0 0 28 28" className="size-7" fill="none" stroke={color} strokeWidth="2.6" strokeLinecap="round" aria-hidden>
-      <path d="M6 20a8 8 0 0 1 0-12" opacity="0.45" />
-      <path d="M11 17a4 4 0 0 1 0-6" opacity="0.75" />
-      <circle cx="16" cy="14" r="2.2" fill={color} stroke="none" />
-      <path d="M21 11a4 4 0 0 1 0 6" opacity="0.75" />
-      <path d="M26 8a8 8 0 0 1 0 12" opacity="0.45" />
+    <svg viewBox="0 0 28 28" className="size-6 text-arctic" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+      <path d="M6 20a8 8 0 0 1 0-12" opacity="0.5" />
+      <path d="M11 17a4 4 0 0 1 0-6" opacity="0.8" />
+      <circle cx="16" cy="14" r="2.2" fill="currentColor" stroke="none" />
+      <path d="M21 11a4 4 0 0 1 0 6" opacity="0.8" />
+      <path d="M26 8a8 8 0 0 1 0 12" opacity="0.5" />
     </svg>
   );
 }
 
-const TabIcon = ({ d }: { d: string }) => (
-  <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d={d} />
-  </svg>
-);
+/** Imaginea abstractă din header: lumina scenei (Electric Blue, Arctic Blue) pe graphite. */
+function StageArt() {
+  return (
+    <svg className="absolute inset-0 h-full w-full" viewBox="0 0 390 320" preserveAspectRatio="xMidYMid slice" aria-hidden>
+      <defs>
+        <radialGradient id="echo-glow-a" cx="82%" cy="20%" r="62%">
+          <stop offset="0" stopColor="#0E84F2" stopOpacity="0.5" />
+          <stop offset="1" stopColor="#0E84F2" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="echo-glow-b" cx="100%" cy="90%" r="50%">
+          <stop offset="0" stopColor="#99E7FD" stopOpacity="0.22" />
+          <stop offset="1" stopColor="#99E7FD" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="echo-fade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0.5" stopColor="#1D1D1F" stopOpacity="0" />
+          <stop offset="1" stopColor="#1D1D1F" />
+        </linearGradient>
+      </defs>
+      <rect width="390" height="320" fill="#1D1D1F" />
+      <rect width="390" height="320" fill="url(#echo-glow-a)" />
+      <rect width="390" height="320" fill="url(#echo-glow-b)" />
+      <path d="M322 64 L96 320 L150 320 Z" fill="#99E7FD" fillOpacity="0.05" />
+      <path d="M322 64 L236 320 L280 320 Z" fill="#0E84F2" fillOpacity="0.12" />
+      {[36, 72, 108, 144, 180, 216].map((r, i) => (
+        <circle key={r} cx="322" cy="64" r={r} fill="none" stroke="#99E7FD" strokeOpacity={0.2 - i * 0.03} strokeWidth="1" />
+      ))}
+      <rect width="390" height="320" fill="url(#echo-fade)" />
+    </svg>
+  );
+}
 
 const TABS = [
-  { label: "Acasă", d: "M4 10.5L12 4l8 6.5V20h-5v-5.5H9V20H4z" },
-  { label: "Program", d: "M5 6h14v14H5zM5 10h14M9 3.5V7M15 3.5V7" },
-  { label: "Hartă", d: "M9 4l6 2.5 5-2v14l-5 2-6-2.5-5 2v-14zM9 4v14M15 6.5v14" },
-  { label: "Bilet", d: "M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4zM14 7v10" },
+  { label: "Acasă", Icon: House },
+  { label: "Program", Icon: Calendar },
+  { label: "Hartă", Icon: MapIcon },
+  { label: "Bilet", Icon: Ticket },
 ];
 
 /** Aplicația festivalului inventat, pe ecranul telefonului (390 × 844). */
-function FestivalApp({ accent }: { accent: string }) {
-  const color = FEST;
+function FestivalApp() {
   const [open, setOpen] = useState(false);
-  const [cardH, setCardH] = useState(206);
+  const [cardH, setCardH] = useState(320);
   const card = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
@@ -63,68 +83,71 @@ function FestivalApp({ accent }: { accent: string }) {
     return () => window.removeEventListener("message", onMsg);
   }, []);
 
-  const sys = { fontFamily: "ui-sans-serif, -apple-system, system-ui, sans-serif" };
-
   return (
-    <div className="absolute inset-0 text-white" style={sys}>
+    <div className="absolute inset-0 bg-graphite font-sans text-polar">
       {/* ecranul principal al aplicației */}
-      <div inert={open} className="absolute inset-0 overflow-y-auto pb-[96px] pt-[54px] [scrollbar-width:none]">
-        <header className="flex items-center justify-between px-5 pb-1 pt-2">
-          <div className="flex items-center gap-2">
-            <EchovaleMark color={color} />
-            <span className="text-[15px] font-black tracking-[0.18em]">ECHOVALE</span>
+      <div inert={open} className="absolute inset-0 overflow-y-auto pb-[100px] [scrollbar-width:none]">
+        <header className="relative h-[320px] overflow-hidden">
+          <StageArt />
+          {/* textura VISUALIZE: doar în colțul din dreapta-sus, unde nu e text */}
+          <BrandPattern
+            size={420}
+            opacity={0.08}
+            className="right-0 top-[48px] h-[196px] w-[56%]"
+            style={{ maskImage: "linear-gradient(to right, transparent, black 45%), linear-gradient(to bottom, black 60%, transparent)", maskComposite: "intersect" }}
+          />
+          <div className="absolute inset-x-0 top-[62px] flex items-center justify-between px-5">
+            <span className="flex items-center gap-2">
+              <EchovaleMark />
+              <span className="text-14 font-semibold tracking-[0.16em]">ECHOVALE</span>
+            </span>
+            <span className="grid size-10 place-items-center rounded-full border border-hair-d bg-surface-2" aria-hidden>
+              <Bell size={20} />
+            </span>
           </div>
-          <span className="grid size-9 place-items-center rounded-full bg-white/[0.08]" aria-hidden>
-            <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" />
-            </svg>
-          </span>
+          <div className="absolute inset-x-0 bottom-6 px-5">
+            <p className={`${LABEL} text-fg-2`}>Sâmbătă · Ziua 2 din 3</p>
+            <p className="mt-2 text-32 font-semibold tracking-[-0.02em]">Bună seara!</p>
+            <p className="mt-1 flex items-center gap-1 text-14 text-fg-2">
+              <MapPin size={16} /> Ești în festival · porțile se închid la 02:00
+            </p>
+          </div>
         </header>
 
-        <div className="px-5 pb-4 pt-3">
-          <p className="text-[13px] font-medium text-white/55">Sâmbătă · Ziua 2 din 3</p>
-          <p className="mt-0.5 text-[30px] font-bold tracking-[-0.02em]">Bună seara!</p>
-        </div>
-
-        {/* widget-ul VISUALIZE: cardul (4.1), 16 px pe fiecare parte */}
-        <div className="px-4">
+        <div className="flex flex-col gap-4 px-4">
+          {/* widget-ul VISUALIZE: cardul (4.1) */}
           <iframe
             ref={card}
-            key={`card-${accent}`}
-            src={`/embed/fan?view=card&accent=${accent}`}
+            src={`/embed/fan?view=card&accent=${ACCENT}`}
             title="Widget VISUALIZE: acum la festival"
-            className="block w-full border-0 transition-[height] duration-300"
+            className="block w-full border-0 transition-[height] duration-300 ease-out"
             style={{ height: cardH, colorScheme: "normal" }}
           />
-        </div>
 
-        <div className="mx-4 mt-4 overflow-hidden rounded-[20px] p-4" style={{ background: `linear-gradient(135deg, ${color}33, ${color}10 60%, transparent), rgba(255,255,255,0.05)` }}>
-          <p className="text-[12px] font-semibold uppercase tracking-[0.12em]" style={{ color }}>
-            Urmează pe Scena mare
-          </p>
-          <div className="mt-2 flex items-end justify-between">
-            <div>
-              <p className="text-[19px] font-bold">Concertul de închidere</p>
-              <p className="text-[13px] text-white/55">Ușile spre față se deschid la 22:00</p>
+          <div className="rounded-[20px] border border-hair-d bg-surface p-4">
+            <p className={`${LABEL} text-fg-2`}>Urmează pe Scena mare</p>
+            <div className="mt-3 flex items-end justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-20 font-semibold">Concertul de închidere</p>
+                <p className="text-14 text-fg-2">Ușile spre față se deschid la 22:00</p>
+              </div>
+              <p className="text-24 font-semibold tabular-nums">22:30</p>
             </div>
-            <p className="text-[26px] font-bold tabular-nums">22:30</p>
           </div>
-        </div>
 
-        <div className="mx-4 mt-3 grid grid-cols-2 gap-3">
-          {[
-            ["Harta festivalului", "M9 4l6 2.5 5-2v14l-5 2-6-2.5-5 2v-14z"],
-            ["Programul meu", "M5 6h14v14H5zM5 10h14M9 3.5V7M15 3.5V7"],
-          ].map(([t, d]) => (
-            <div key={t} className="rounded-[20px] bg-white/[0.05] p-4">
-              <span className="grid size-9 place-items-center rounded-xl" style={{ background: `${color}26`, color }}>
-                <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d={d} />
-                </svg>
-              </span>
-              <p className="mt-3 text-[15px] font-semibold">{t}</p>
-            </div>
-          ))}
+          <div className="grid grid-cols-2 gap-4">
+            {[
+              { t: "Harta festivalului", Icon: MapIcon },
+              { t: "Programul meu", Icon: Calendar },
+            ].map(({ t, Icon }) => (
+              <div key={t} className="rounded-[20px] border border-hair-d bg-surface p-4">
+                <span className="grid size-10 place-items-center rounded-xl bg-surface-2 text-arctic">
+                  <Icon size={20} />
+                </span>
+                <p className="mt-4 text-16 font-semibold">{t}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -132,38 +155,33 @@ function FestivalApp({ accent }: { accent: string }) {
       <div
         inert={!open}
         aria-hidden={!open}
-        className={`absolute inset-0 z-20 flex flex-col pb-[84px] pt-[54px] transition-transform duration-[420ms] ease-[cubic-bezier(0.32,0.72,0,1)] ${open ? "translate-x-0" : "translate-x-full"}`}
-        style={{ background: APP_BG }}
+        className={`absolute inset-0 z-20 flex flex-col bg-graphite pb-[84px] pt-[54px] transition-transform duration-300 ease-out motion-reduce:transition-none ${open ? "translate-x-0" : "translate-x-full"}`}
       >
-        <div className="flex h-[48px] shrink-0 items-center gap-1 px-2">
+        <div className="flex h-12 shrink-0 items-center gap-1 px-2">
           <button
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Înapoi în aplicația festivalului"
-            className="grid size-10 place-items-center rounded-full transition-colors hover:bg-white/[0.08] focus-visible:outline-2"
-            style={{ color, outlineColor: color }}
+            className="grid size-10 place-items-center rounded-full text-arctic transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-arctic"
           >
-            <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
+            <ChevronLeft size={24} strokeWidth={2} />
           </button>
-          <p className="text-[17px] font-semibold">Cozi și aglomerație</p>
+          <p className="text-16 font-semibold">Cozi și aglomerație</p>
         </div>
         <iframe
-          key={`full-${accent}`}
-          src={`/embed/fan?view=full&accent=${accent}`}
+          src={`/embed/fan?view=full&accent=${ACCENT}`}
           title="Widget VISUALIZE: cozi și aglomerație"
           className="block w-full flex-1 border-0"
           style={{ colorScheme: "normal" }}
         />
       </div>
 
-      {/* bara de tab-uri a aplicației */}
-      <nav aria-hidden className="absolute inset-x-0 bottom-0 z-30 flex h-[84px] items-start justify-around border-t border-white/[0.08] px-4 pt-2 backdrop-blur-xl" style={{ background: `${APP_BG}e6` }}>
-        {TABS.map((t, i) => (
-          <span key={t.label} className="flex w-16 flex-col items-center gap-1 text-[10px] font-medium" style={{ color: i === 0 ? color : "rgba(255,255,255,0.5)" }}>
-            <TabIcon d={t.d} />
-            {t.label}
+      {/* meniul de jos al aplicației */}
+      <nav aria-hidden className="absolute inset-x-0 bottom-0 z-30 flex h-[84px] items-start justify-around border-t border-hair-d bg-graphite px-4 pt-2">
+        {TABS.map(({ label, Icon }, i) => (
+          <span key={label} className={`flex w-16 flex-col items-center gap-1 text-12 ${i === 0 ? "text-arctic" : "text-fg-3"}`}>
+            <Icon size={24} />
+            {label}
           </span>
         ))}
       </nav>
@@ -171,82 +189,107 @@ function FestivalApp({ accent }: { accent: string }) {
   );
 }
 
+/** Mărimea telefonului: cât mai mare, dar întreg pe ecran (pe desktop) și în lățime (pe telefon). */
+function useFitScale(ref: React.RefObject<HTMLDivElement | null>) {
+  const [scale, setScale] = useState(0.86);
+  useEffect(() => {
+    const fit = () => {
+      const el = ref.current;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      const w = window.innerWidth;
+      const byW = (w - 48) / 414;
+      const byH = w >= 1024 ? (window.innerHeight - top - 16) / 868 : 1;
+      setScale(Math.max(0.6, Math.min(1, byW, byH)));
+    };
+    const id = requestAnimationFrame(fit);
+    window.addEventListener("resize", fit);
+    return () => {
+      cancelAnimationFrame(id);
+      window.removeEventListener("resize", fit);
+    };
+  }, [ref]);
+  return scale;
+}
+
+const STEPS = [
+  { t: "Cardul", d: "stă pe ecranul principal al aplicației: cea mai rapidă coadă și cât de aglomerat e la scenă." },
+  { t: "Apasă pe card", d: "în telefon: se deschid toate cozile și zonele, pe două tab-uri." },
+];
+
+const SEES = [
+  { Icon: Clock, t: "Minute de așteptare, de la cea mai rapidă coadă" },
+  { Icon: Users, t: "Cât de aglomerat e, în cuvinte: liber, aglomerat, foarte aglomerat" },
+  { Icon: EyeOff, t: "Fără imagini și fără fețe: doar cifre" },
+];
+
 export default function FanShowcase() {
-  const [accent, setAccent] = useState(ACCENTS[0].id);
+  const phone = useRef<HTMLDivElement>(null);
+  const scale = useFitScale(phone);
 
   return (
-    <main className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-10 px-5 py-6 md:px-8 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-16">
-      <div className="mx-auto">
-        <PhoneFrame screenBg={APP_BG}>
-          <FestivalApp accent={accent} />
-        </PhoneFrame>
-      </div>
-
-      <section className="flex min-w-0 max-w-xl flex-col gap-6">
+    <main className={`${CONTAINER} grid gap-12 py-6 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:py-4`}>
+      <section className="flex max-w-[440px] flex-col gap-8 self-center">
         <div>
-          <p className={`${EYEBROW} text-muted`}>Experiența fanului</p>
-          <h1 className="mt-3 text-balance text-[2.1rem] font-extrabold leading-[1.05] tracking-[-0.02em] md:text-[2.75rem]">
-            Cât aștepți și cât de aglomerat e, <span className="text-electric">direct în aplicația festivalului.</span>
+          <p className={`${LABEL} text-muted`}>Widget pentru aplicația festivalului</p>
+          <h1 className="mt-4 text-balance text-32 font-semibold tracking-[-0.02em]">
+            Cât aștepți și cât de aglomerat e, direct în aplicația festivalului.
           </h1>
-          <p className="mt-4 text-pretty text-[17px] leading-relaxed text-muted">
-            Fanul nu descarcă nimic în plus: festivalul pune widget-ul în aplicația lui, iar cifrele vin live de la camere.
-            Doar cifre și cuvinte, niciodată imagini.
+          <p className="mt-4 text-pretty text-16 text-muted">
+            Fanul nu descarcă nimic în plus: festivalul pune <span className="whitespace-nowrap">widget-ul VISUALIZE</span> în aplicația lui, iar cifrele vin live de la camere.
           </p>
         </div>
-
-        <ol className="flex flex-col gap-3">
-          {[
-            ["Cardul", "stă pe ecranul principal: cea mai rapidă coadă și cât de aglomerat e la scenă."],
-            ["Apasă pe card", "în telefon: se deschid toate cozile și zonele, pe două tab-uri."],
-          ].map(([t, d], i) => (
-            <li key={t} className="flex items-start gap-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-graphite text-sm font-semibold text-white">{i + 1}</span>
-              <p className="pt-1 leading-relaxed">
-                <b className="font-semibold">{t}</b> {d}
+        <ol className="flex flex-col gap-4">
+          {STEPS.map(({ t, d }, i) => (
+            <li key={t} className="flex items-start gap-4">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-graphite text-14 font-semibold text-white">{i + 1}</span>
+              <p className="pt-1 text-16">
+                <span className="font-semibold">{t}</span> <span className="text-muted">{d}</span>
               </p>
             </li>
           ))}
         </ol>
+        <p className="text-14 text-muted">Echovale e un festival inventat pentru demo.</p>
+      </section>
 
-        <div className={`p-5 ${CARD_LIGHT}`}>
-          <p id="accent-label" className="text-sm font-semibold">
-            Widget-ul ia culoarea festivalului
-          </p>
-          <div role="radiogroup" aria-labelledby="accent-label" className="mt-3 inline-flex rounded-full bg-polar p-1 ring-1 ring-inset ring-graphite/[0.06]">
-            {ACCENTS.map((a) => {
-              const on = a.id === accent;
-              return (
-                <button
-                  key={a.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => setAccent(a.id)}
-                  className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium transition-[background-color,box-shadow] duration-200 ${EASE} focus-visible:outline-2 focus-visible:outline-electric ${
-                    on ? "bg-white shadow-[0_1px_3px_rgba(29,29,31,0.12)]" : "text-muted hover:text-graphite"
-                  }`}
-                >
-                  <span aria-hidden className="size-3 rounded-full" style={{ background: `#${a.id}` }} />
-                  {a.label}
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-3 text-sm text-muted">
-            Accentul e un parametru (<code className="font-mono text-[13px] text-graphite">?accent=</code>), ca widget-ul să pară parte din
-            aplicația lor. Echovale e un festival inventat pentru demo.
-          </p>
-        </div>
+      <div ref={phone} className="mx-auto lg:self-start">
+        <PhoneFrame scale={scale} screenBg="#1D1D1F">
+          <FestivalApp />
+        </PhoneFrame>
+      </div>
 
-        <div className={`p-5 ${CARD_LIGHT}`}>
-          <p className="text-sm font-semibold">Integrare într-un rând</p>
-          <pre className="mt-3 overflow-x-auto rounded-xl bg-graphite p-4 font-mono text-[13px] leading-relaxed text-polar">
-            {`<iframe src="https://<server>/embed/fan?view=card&accent=${accent}"\n        width="100%" height="206"></iframe>`}
+      <section className="flex max-w-[440px] flex-col gap-6 self-center lg:justify-self-end">
+        <div className={`${CARD_L} p-6`}>
+          <p className={`${LABEL} text-muted`}>Integrare</p>
+          <h2 className="mt-2 text-20 font-semibold">Un rând de cod în aplicația festivalului</h2>
+          <pre className="mt-4 overflow-x-auto rounded-xl bg-graphite p-4 font-mono text-12 leading-relaxed text-polar">
+            {`<iframe src="https://<server>/embed/fan\n  ?view=card&accent=${ACCENT}"\n  width="100%"></iframe>`}
           </pre>
-          <p className="mt-3 text-sm text-muted">
-            Ecranul întreg: <a className="font-medium text-graphite underline underline-offset-2 hover:text-electric" href={`/embed/fan?view=full&accent=${accent}`}>/embed/fan?view=full</a>
-            {" · "}date brute: <code className="font-mono text-[13px] text-graphite">GET /state</code>, <code className="font-mono text-[13px] text-graphite">WS /ws</code>
-          </p>
+          <ul className="mt-4 flex flex-col gap-2 text-14 text-muted">
+            <li>
+              Ecranul întreg:{" "}
+              <a className="font-semibold text-graphite underline decoration-black/20 underline-offset-4 hover:decoration-graphite" href={`/embed/fan?view=full&accent=${ACCENT}`}>
+                /embed/fan?view=full
+              </a>
+            </li>
+            <li>
+              Culoarea festivalului: <code className="font-mono text-12 text-graphite">?accent=</code>
+            </li>
+            <li>
+              Date brute: <code className="font-mono text-12 text-graphite">GET /state</code>, <code className="font-mono text-12 text-graphite">WS /ws</code>
+            </li>
+          </ul>
+        </div>
+        <div className={`${CARD_L} p-6`}>
+          <p className={`${LABEL} text-muted`}>Ce vede fanul</p>
+          <ul className="mt-4 flex flex-col gap-4">
+            {SEES.map(({ Icon, t }) => (
+              <li key={t} className="flex items-start gap-3 text-14">
+                <Icon size={20} className="shrink-0 text-graphite" />
+                <span className="text-muted">{t}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
     </main>

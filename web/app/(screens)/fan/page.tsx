@@ -6,7 +6,7 @@ import RoleBar from "@/components/RoleBar";
 export default function FanPage() {
   return (
     <>
-      <RoleBar current="fan" whatYouSee="Widget-ul pe care festivalul îl pune în aplicația lui: cozile la toalete și la mâncare și cât de aglomerat e în fiecare zonă. Fanul vede doar cifre, niciodată imagini." />
+      <RoleBar current="fan" whatYouSee="Widget-ul din aplicația festivalului: cozile și cât de aglomerat e în fiecare zonă. Fanul vede doar cifre, niciodată imagini." />
       <FanShowcase />
     </>
   );
