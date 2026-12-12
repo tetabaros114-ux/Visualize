@@ -182,10 +182,11 @@ def test_toilets_duplicate_departure_merged():
     assert (q.served_total, q.duplicates) == (1, 1), (q.served_total, q.duplicates)
 
 
-def _cluster_run(path, extra_empty=0, dt=0.2):
+def _cluster_run(path, extra_empty=0, dt=0.2, params=None, events=None):
     """path: listă de (x, y) sau None (omul nu se vede). Zona Q1 = [100..500] × [100..500]."""
     from engine.modules.toilets import ToiletsModule
-    mod = ToiletsModule("t", ZS, {"queue_shape": "cluster"}, lambda *a: None)
+    emit = (lambda *a: events.append(a)) if events is not None else (lambda *a: None)
+    mod = ToiletsModule("t", ZS, {"queue_shape": "cluster", **(params or {})}, emit)
     tm = TrackManager(ZS)
     t = 0.0
     for pt in list(path) + [None] * extra_empty:
@@ -214,6 +215,23 @@ def test_cluster_lost_inside_zone_not_counted():
 ZX = ZoneSet.from_dict({"frame_size": [1920, 1080], "zones": [
     {"id": "Q1", "type": "queue", "polygon": [[100, 100], [500, 100], [500, 500], [100, 500]]},
     {"id": "X1", "type": "exclude", "polygon": [[500, 100], [900, 100], [900, 500], [500, 500]]}]})
+
+
+def test_cluster_lost_after_exit_is_optional():
+    wait = [(300, 400)] * 15                      # 3 s la coadă
+    out = [(300 + 40 * i, 400) for i in range(1, 9)]  # iese din zonă, apoi tracker-ul îl pierde
+    assert _cluster_run(wait + out, extra_empty=40) == 1
+    assert _cluster_run(wait + out, extra_empty=40, params={"count_lost_after_exit": False}) == 0
+
+
+def test_toilets_without_departures_shows_only_people():
+    wait = [(300, 400)] * 15
+    out = [(300 + 40 * i, 400) for i in range(1, 11)] + [(700, 400)] * 30
+    events = []
+    assert _cluster_run(wait + out, params={"count_departures": False}, events=events) == 0
+    data = events[-1][-1]
+    assert data["est_wait_min"] is None and data["served_per_min"] is None and data["rate_source"] == "off", data
+    assert data["at_least"] is True and "people" in data
 
 
 def test_exclude_zone_hides_person_from_modules():

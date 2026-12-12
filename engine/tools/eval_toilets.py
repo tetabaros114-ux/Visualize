@@ -4,7 +4,9 @@
 
 Comparație cu o listă numărată de mână (de ex. Luca), pe un interval din clip:
     engine/.venv/bin/python -m engine.tools.eval_toilets --cameras cam_queue_real \
-        --start 1180 --end 1500 --truth data/coada/plecari_luca.csv [--tol 3]
+        --start 620 --end 825 --extra 10 --truth data/coada/plecari_luca.csv [--tol 3] \
+        --truth-people data/coada/oameni_luca.csv [--dump rezultat.json] --param count_departures=true
+    (fișierul de zone al lui cam_queue_real are count_departures false: pentru evaluare se pornește din --param)
 `--truth`: un CSV / text cu câte o plecare pe rând, momentul în secunde din clip (prima coloană;
 merge și m:ss). Potrivire în ordine, cu toleranța `--tol` secunde.
 """
@@ -83,6 +85,29 @@ def compare(truth, found, tol, end=None):
         late = [t for t in truth if t > end - 5]
         if late:
             print(f"    atenție: {len(late)} plecări în ultimele 5 s ale intervalului nu pot fi confirmate (depart_hold_s)")
+    return {"truth": len(truth), "matched": hits, "missed": missed, "extra": extra, "tol_s": tol}
+
+
+def compare_people(path, t, yolo, shown, at_least):
+    """Oamenii care așteaptă: numărătoarea de mână pe intervale față de YOLO și de cifra afișată (mediane)."""
+    rows = []
+    print("  oameni care așteaptă (interval: numărat de mână | YOLO median | afișat median):")
+    for line in open(path, encoding="utf-8"):
+        c = [x.strip() for x in line.split(",")]
+        try:
+            lo, hi, n = float(c[0]), float(c[1]), int(c[2])
+        except (ValueError, IndexError):
+            continue
+        m = (t >= lo - 0.5) & (t <= hi + 0.5)
+        if not m.any():
+            continue
+        y, s = float(np.median(yolo[m])), float(np.median(shown[m]))
+        rows.append({"from": lo, "to": hi, "hand": n, "yolo": y, "shown": s})
+        print(f"    {lo:.0f}–{hi:.0f} s: {n} | {y:.0f} | {'cel puțin ' if at_least else ''}{s:.0f}   ({y / n:.0%} din cei numărați)")
+    if rows:
+        tot = sum(r["yolo"] for r in rows) / sum(r["hand"] for r in rows)
+        print(f"    în medie YOLO vede {tot:.0%} din oamenii numărați de mână")
+    return rows
 
 
 def main():
@@ -93,17 +118,28 @@ def main():
     ap.add_argument("--end", type=float)
     ap.add_argument("--truth")
     ap.add_argument("--tol", type=float, default=3.0)
+    ap.add_argument("--truth-people", help="CSV: de_la_s,pana_la_s,oameni (numărați de mână)")
+    ap.add_argument("--extra", type=float, default=0.0,
+                    help="secunde procesate după --end, ca plecările de la capăt să apuce confirmarea")
+    ap.add_argument("--dump", help="scrie rezultatul (plecări, oameni pe timp) într-un JSON")
+    ap.add_argument("--param", action="append", default=[], metavar="cheie=valoare",
+                    help="suprascrie un param din fișierul de zone (de ex. --param depart_hold_s=8)")
     a = ap.parse_args()
     import engine.pipeline as P
 
-    if a.spacing:  # suprascrie spacing_m pentru test
+    over = {"spacing_m": a.spacing} if a.spacing else {}
+    for kv in a.param:
+        k, v = kv.split("=", 1)
+        over[k] = json.loads(v.lower()) if v.lower() in ("true", "false", "null") or v.replace(".", "", 1).isdigit() else v
+    if over:  # suprascrie parametri pentru test
         orig = P.ZoneSet.from_dict
 
         def patched(d, cid=""):
             zs = orig(d, cid)
-            zs.params = {**zs.params, "spacing_m": a.spacing}
+            zs.params = {**zs.params, **over}
             return zs
         P.ZoneSet.from_dict = staticmethod(patched)
+        print("parametri suprascriși:", over)
 
     deps_log, dups_log = [], []
     orig_depart = None
@@ -121,7 +157,7 @@ def main():
     T.ToiletsModule._depart = spy
 
     for cam in a.cameras.split(","):
-        r = run(cam, start=a.start, end=a.end)
+        r = run(cam, start=a.start, end=(a.end + a.extra) if a.end is not None else None)
         ev = [e for e in r["events"] if e["module"] == "toilets"]
         if not ev:
             print(cam, "fără evenimente toilets")
@@ -133,6 +169,9 @@ def main():
         last = ev[-1]["data"]
         deps = [d for c, d in deps_log if c == cam]
         dups = [d for c, d in dups_log if c == cam]
+        if a.end is not None and a.extra:  # ce e după interval (+ toleranță) nu se punctează
+            deps = [d for d in deps if d <= a.end + a.tol]
+            dups = [d for d in dups if d <= a.end + a.tol]
         print(f"\n== {cam}  ({r['seconds']:.0f} s, {r['frames']} cadre)")
         if cam in GT:
             folder, col = GT[cam]
@@ -153,8 +192,14 @@ def main():
             print(f"  oameni la coadă  YOLO median {np.median(yolo):.0f} ({yolo.min()}–{yolo.max()}), afișat "
                   f"{'cel puțin ' if last['at_least'] else ''}{np.median(shown):.0f}")
             print(f"  plecări engine: {len(deps)} la {deps}; dubluri eliminate: {dups}")
+        result = {"camera": cam, "start": a.start, "end": a.end, "departures": deps, "duplicates": dups}
         if a.truth:
-            compare(read_truth(a.truth), deps, a.tol, a.end)
+            result["vs_truth"] = compare(read_truth(a.truth), deps, a.tol, None if a.extra >= 5 else a.end)
+        if a.truth_people:
+            result["people"] = compare_people(a.truth_people, t, yolo, shown, last["at_least"])
+        if a.dump:
+            result["series"] = [[float(x), int(y), int(z)] for x, y, z in zip(t, yolo, shown)]
+            Path(a.dump).write_text(json.dumps(result, ensure_ascii=False, indent=1))
         print(f"  ultimul eveniment: {json.dumps(last, ensure_ascii=False)}")
 
 

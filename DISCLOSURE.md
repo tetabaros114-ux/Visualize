@@ -35,6 +35,7 @@ Se completează pe parcursul hackathonului.
 - 12 dec: scheletul web (`web/app/(screens)/`, `/fan`, `/embed/fan`, `/sponsor`, `web/components/`) a fost generat cu Claude Code, după brief-ul de design și kitul de brand al lui Flo.
 - 12 dec: zonele `exclude`, blurul pe capete (`blur_heads` în `engine/pipeline.py`) și pagina `/tools/blur` au fost generate cu Claude Code. Filmarea reală a fost prelucrată local (YOLO pe Mac). Claude Code a văzut din ea două foi de contact cu miniaturi (la alegerea segmentelor) și câteva cadre blurate (la verificarea blurului); restul lucrului a fost pe cifre (chenare, treceri, numărători).
 - 12 dec: comutatorul „Blur” (`GET/POST /blur`, `web/components/BlurToggle.tsx`) a fost generat cu Claude Code.
+- 12 dec: comparația cu numărătoarea de mână a lui Luca (`data/ground_truth.json`, `data/coada/*.csv`): cifrele de mână sunt ale lui Luca; rularea, tabelul și opțiunile noi din `eval_toilets` au fost făcute cu Claude Code.
 - (de completat pe parcurs)
 
 ## Filmări cu oameni

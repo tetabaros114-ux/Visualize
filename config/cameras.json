@@ -44,7 +44,7 @@
       "demo": true,
       "blur_people": "heads",
       "credit": "Filmare proprie, cu acordul localului",
-      "_doc": "Secundele 1180–1230 din filmarea brută (20 s de intrare + fereastra 20:00–20:30, 4 plecări). Pe ecran: timpul estimat (oameni / ritm); timpul măsurat direct NU se afișează (track-uri rupte în mulțimea densă).",
+      "_doc": "Secundele 1180–1230 din filmarea brută. Pe ecran apare doar „cel puțin X oameni așteaptă”: regula de plecare n-a trecut verificarea cu lista lui Luca (12 dec, data/ground_truth.json), deci fără plecări și fără timp estimat (count_departures false în config/zones/cam_queue_real.json).",
       "public_name": "Food court · ridicarea comenzilor",
       "public_kind": "food",
       "blur_light_sigma": 0.002,

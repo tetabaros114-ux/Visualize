@@ -1,0 +1,187 @@
+{
+ "_doc": "Cifre numărate de mână, pe cameră, și rezultatul motorului față de ele. Timpii sunt secunde în sursa camerei.",
+ "cam_queue_real": {
+  "source": "filmarea brută de la local (4K, nu intră în proiect), micșorată la 1920×1080",
+  "interval_s": [
+   620,
+   825
+  ],
+  "counted_by": "Luca, 12 dec 2026, de mână, pe filmarea brută",
+  "departures": [
+   {
+    "t_s": 735,
+    "people": 2,
+    "clock": "12:15"
+   },
+   {
+    "t_s": 775,
+    "people": 2,
+    "clock": "12:55"
+   },
+   {
+    "t_s": 821,
+    "people": 2,
+    "clock": "13:41"
+   }
+  ],
+  "departures_total": 6,
+  "departures_per_min": 1.8,
+  "departures_note": "Perechi; se numără fiecare om. Între 620 și 735 s nu a plecat nimeni. 6 plecări în 201 s.",
+  "people_waiting": [
+   {
+    "from_s": 620,
+    "to_s": 730,
+    "people": 14
+   },
+   {
+    "from_s": 740,
+    "to_s": 770,
+    "people": 17
+   },
+   {
+    "from_s": 780,
+    "to_s": 790,
+    "people": 15
+   },
+   {
+    "from_s": 800,
+    "to_s": 810,
+    "people": 16
+   },
+   {
+    "from_s": 820,
+    "to_s": 820,
+    "people": 14
+   }
+  ],
+  "engine": {
+   "date": "2026-12-12",
+   "zones": "config/zones/cam_queue_real.json (Q1 redesenat, 29 de colțuri + zona exclude X1)",
+   "detector": "yolo26s.pt, imgsz 960, 10 cadre/s, ByteTrack",
+   "tolerance_s": 3,
+   "command": "engine/.venv/bin/python -m engine.tools.eval_toilets --cameras cam_queue_real --start 620 --end 825 --extra 10 --truth data/coada/plecari_luca.csv --truth-people data/coada/oameni_luca.csv --param count_departures=true",
+   "departures": {
+    "rule_as_specified": {
+     "params": {
+      "depart_hold_s": 5,
+      "min_in_queue_s": 2,
+      "count_lost_after_exit": true
+     },
+     "engine_total": 24,
+     "matched": 2,
+     "missed": 4,
+     "false": 22,
+     "pairs_caught": "1 din 3 (cea de la 821 s)",
+     "engine_times_s": [
+      622.9,
+      625.3,
+      627.1,
+      627.3,
+      649.7,
+      650.3,
+      666.0,
+      689.2,
+      691.7,
+      693.3,
+      703.2,
+      729.2,
+      745.3,
+      752.8,
+      763.1,
+      769.3,
+      787.3,
+      805.1,
+      819.5,
+      819.9,
+      822.5,
+      823.8,
+      824.0,
+      824.5
+     ]
+    },
+    "without_lost_after_exit": {
+     "params": {
+      "depart_hold_s": 5,
+      "min_in_queue_s": 2,
+      "count_lost_after_exit": false
+     },
+     "engine_total": 10,
+     "matched": 1,
+     "missed": 5,
+     "false": 9,
+     "pairs_caught": "1 om din perechea de la 821 s",
+     "engine_times_s": [
+      625.3,
+      627.1,
+      627.3,
+      649.7,
+      650.3,
+      691.7,
+      729.2,
+      745.3,
+      769.3,
+      824.0
+     ]
+    },
+    "strict": {
+     "params": {
+      "depart_hold_s": 8,
+      "min_in_queue_s": 10,
+      "count_lost_after_exit": false
+     },
+     "engine_total": 3,
+     "matched": 1,
+     "missed": 5,
+     "false": 2,
+     "pairs_caught": "1 om din perechea de la 821 s",
+     "engine_times_s": [
+      649.7,
+      769.3,
+      824.0
+     ],
+     "note": "769,3 s e cu 5,7 s înaintea perechii de la 775 s (în afara toleranței de 3 s)."
+    }
+   },
+   "why": "În interval sunt 389 de ieșiri din Q1 ale oamenilor confirmați: 130 sunt oameni pierduți de tracker în zonă, 259 sunt treceri peste marginea zonei (72 pe minut), aproape toate chenare care sar sau track-uri rupte în mulțimea deasă. Nimeni n-a ieșit prin zona exclude X1.",
+   "people_waiting": [
+    {
+     "from_s": 620,
+     "to_s": 730,
+     "hand": 14,
+     "yolo_median": 8,
+     "shown": "cel puțin 8"
+    },
+    {
+     "from_s": 740,
+     "to_s": 770,
+     "hand": 17,
+     "yolo_median": 9,
+     "shown": "cel puțin 9"
+    },
+    {
+     "from_s": 780,
+     "to_s": 790,
+     "hand": 15,
+     "yolo_median": 8,
+     "shown": "cel puțin 7"
+    },
+    {
+     "from_s": 800,
+     "to_s": 810,
+     "hand": 16,
+     "yolo_median": 9,
+     "shown": "cel puțin 9"
+    },
+    {
+     "from_s": 820,
+     "to_s": 820,
+     "hand": 14,
+     "yolo_median": 8,
+     "shown": "cel puțin 8"
+    }
+   ],
+   "people_note": "YOLO vede în medie 54% din oamenii numărați de mână (se acoperă unii pe alții).",
+   "verdict": "Pragul cerut (cel puțin 2 din 3 perechi și cel mult 2 plecări false) nu e atins de nicio variantă. laziz_demo.mp4 nu a fost tăiat din nou; la Laziz se afișează doar „cel puțin X oameni așteaptă” (count_departures false)."
+  }
+ }
+}

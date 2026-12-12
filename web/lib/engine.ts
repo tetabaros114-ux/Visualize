@@ -40,9 +40,10 @@ export type ToiletsData = {
   at_least: boolean;
   people_yolo: number;
   people_by_length: number | null;
-  served_total: number;
-  served_per_min: number;
-  rate_source: "default" | "blend" | "measured";
+  /** null când coada nu numără plecări (`count_departures` false): se afișează doar oamenii. */
+  served_total: number | null;
+  served_per_min: number | null;
+  rate_source: "default" | "blend" | "measured" | "off";
   est_wait_min: number | null;
 };
 

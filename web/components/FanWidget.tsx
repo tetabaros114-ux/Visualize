@@ -152,16 +152,27 @@ export default function FanWidget({ compact = false }: { compact?: boolean }) {
                       )}
                     </div>
                     <div className="mt-1 flex flex-wrap items-end justify-between gap-2">
-                      <div>
-                        <div className={`text-4xl font-semibold leading-none ${q.fresh ? "" : "text-info-ink"}`}>
-                          {q.fresh ? formatWait(q.data.est_wait_min) : "–"}
-                        </div>
-                        {q.fresh && (
-                          <div className="mt-1.5 text-sm text-muted">
-                            {`${q.data.at_least ? "cel puțin " : ""}${q.data.people} ${q.data.people === 1 ? "om" : "oameni"} la coadă`}
+                      {q.fresh && q.data.rate_source === "off" ? (
+                        /* coadă fără timp estimat (ritmul nu se poate măsura): doar câți oameni așteaptă */
+                        <div>
+                          <div className="text-4xl font-semibold leading-none">
+                            {q.data.at_least && <span className="text-xl font-medium text-muted">cel puțin </span>}
+                            {q.data.people}
                           </div>
-                        )}
-                      </div>
+                          <div className="mt-1.5 text-sm text-muted">{q.data.people === 1 ? "om așteaptă" : "oameni așteaptă"}</div>
+                        </div>
+                      ) : (
+                        <div>
+                          <div className={`text-4xl font-semibold leading-none ${q.fresh ? "" : "text-info-ink"}`}>
+                            {q.fresh ? formatWait(q.data.est_wait_min) : "–"}
+                          </div>
+                          {q.fresh && (
+                            <div className="mt-1.5 text-sm text-muted">
+                              {`${q.data.at_least ? "cel puțin " : ""}${q.data.people} ${q.data.people === 1 ? "om" : "oameni"} la coadă`}
+                            </div>
+                          )}
+                        </div>
+                      )}
                       {q.fresh ? lvl && <LevelPill level={lvl} /> : <LevelPill level={NO_DATA} />}
                     </div>
                   </div>

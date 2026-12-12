@@ -11,72 +11,210 @@
       "type": "queue",
       "polygon": [
         [
-          594.5,
-          83.6
+          523.9,
+          254.8
         ],
         [
-          528.3,
-          364.3
+          505.2,
+          306.6
         ],
         [
-          656.0,
-          561.4
+          486.5,
+          372.8
         ],
         [
-          774.3,
-          818.5
+          503.8,
+          447.6
         ],
         [
-          944.6,
-          1051.9
+          528.2,
+          512.4
         ],
         [
-          1684.3,
-          1058.2
+          545.5,
+          561.3
         ],
         [
-          1753.6,
-          515.7
+          580.0,
+          618.9
         ],
         [
-          1331.0,
-          261.8
+          598.8,
+          659.2
         ],
         [
-          1058.2,
-          127.7
+          608.8,
+          721.1
         ],
         [
-          889.4,
-          83.6
+          616.0,
+          783.0
         ],
         [
-          805.9,
-          56.8
+          636.2,
+          834.8
         ],
         [
-          730.2,
-          42.6
+          667.8,
+          859.3
         ],
         [
-          686.0,
-          44.2
+          654.9,
+          899.6
+        ],
+        [
+          636.2,
+          968.7
+        ],
+        [
+          621.8,
+          1004.6
+        ],
+        [
+          606.0,
+          1050.7
+        ],
+        [
+          603.1,
+          1073.7
+        ],
+        [
+          1522.8,
+          1073.7
+        ],
+        [
+          1636.5,
+          1066.5
+        ],
+        [
+          1709.9,
+          981.6
+        ],
+        [
+          1692.6,
+          873.7
+        ],
+        [
+          1609.2,
+          803.1
+        ],
+        [
+          1472.4,
+          770.0
+        ],
+        [
+          970.1,
+          385.7
+        ],
+        [
+          749.9,
+          234.6
+        ],
+        [
+          663.5,
+          177.0
+        ],
+        [
+          621.8,
+          158.3
+        ],
+        [
+          584.4,
+          178.5
+        ],
+        [
+          541.2,
+          227.4
+        ]
+      ]
+    },
+    {
+      "id": "X1",
+      "type": "exclude",
+      "polygon": [
+        [
+          748.4,
+          96.4
+        ],
+        [
+          844.9,
+          129.5
+        ],
+        [
+          991.7,
+          197.2
+        ],
+        [
+          1069.4,
+          215.9
+        ],
+        [
+          1171.6,
+          243.2
+        ],
+        [
+          1258.0,
+          290.7
+        ],
+        [
+          1315.5,
+          323.8
+        ],
+        [
+          1388.9,
+          359.8
+        ],
+        [
+          1442.2,
+          385.7
+        ],
+        [
+          1489.7,
+          397.3
+        ],
+        [
+          1584.7,
+          23.0
+        ],
+        [
+          814.7,
+          7.2
+        ],
+        [
+          758.5,
+          15.8
         ]
       ]
     }
   ],
   "lines": [
     {
+      "id": "Q1_served",
+      "type": "service_line",
+      "points": [
+        [
+          145.4,
+          203.7
+        ],
+        [
+          105.1,
+          505.9
+        ]
+      ],
+      "in_direction": "left",
+      "zone": "Q1"
+    },
+    {
       "id": "Q1_served2",
       "type": "service_line",
       "points": [
         [
-          297.9,
-          232.5
+          171.3,
+          1073.0
         ],
         [
-          653.4,
-          1058.6
+          100.8,
+          511.7
         ]
       ],
       "in_direction": "left",
@@ -84,8 +222,10 @@
     }
   ],
   "params": {
-    "default_served_per_min": 1.84,
-    "_default_served_per_min_sursa": "măsurat 12 dec: 64 de treceri spre stânga peste Q1_served2 în 3:08–37:54 (34,8 min), YOLO26s + ByteTrack la 10 fps; probabil subnumărat (ocluzie lângă linie)",
-    "queue_shape": "cluster"
+    "default_served_per_min": 1.8,
+    "_default_served_per_min_sursa": "numărat manual de Luca, 6 plecări în 201 s (filmarea brută, 620–825 s)",
+    "queue_shape": "cluster",
+    "count_departures": false,
+    "_count_departures_sursa": "12 dec: regula de plecare (cluster) n-a trecut verificarea cu lista lui Luca pe 620–825 s (24 de plecări numărate față de 6 reale; 1 pereche din 3 prinsă, 22 false), deci la Laziz afișăm doar „cel puțin X oameni așteaptă”, fără plecări și fără timp estimat. Vezi data/ground_truth.json."
   }
 }

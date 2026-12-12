@@ -14,7 +14,9 @@ de servire), emite (type "metric", module "toilets", zone_id = zona):
 
 **Plecare**, pentru `queue_shape` "cluster" (coadă grămadă, Laziz): un om confirmat iese din zona
 queue și nu revine în ea `depart_hold_s` (5 s); a stat înainte în zonă ≥ `min_in_queue_s`; omul
-pierdut de tracker în zonă nu e o ieșire; linia de servire e opțională și se ignoră.
+pierdut de tracker în zonă nu e o ieșire; cel pierdut după ieșire se numără, dacă nu apare un om
+nou lângă el (`count_lost_after_exit`); linia de servire e opțională și se ignoră.
+`count_departures` false = modulul numără doar oamenii („cel puțin X”), fără plecări și fără timp.
 
 **Plecare** pentru "line" (o singură dată pe om):
   - trecere netă peste `service_line` în direcția ei: omul ajunge de partea de plecare (la > 12 px
@@ -99,6 +101,8 @@ class ToiletsModule(Module):
         "disappear_px": 60.0,        # la 1920 px lățime
         "people_smooth_s": 2.0,
         "wait_smooth_s": 5.0,
+        "count_departures": True,    # False = doar oamenii la coadă („cel puțin X”), fără plecări și fără timp estimat
+        "count_lost_after_exit": True,   # cluster: False = omul pierdut de tracker înainte de termen nu se numără
         "depart_hold_s": 5.0,        # cluster: plecare = iese din zonă și nu revine 5 s
         "min_in_queue_s": 2.0,       # cluster: a stat în zonă cel puțin atât (nu un trecător pe margine)
         "return_px": 80.0,           # cluster: un om nou apărut în zonă la < 80 px de unul ieșit și pierdut = a revenit
@@ -210,7 +214,9 @@ class ToiletsModule(Module):
                 self._build_axis(q, zone, line, ft.frame_size)
 
             # --- plecări (vezi docstring)
-            if shape == "cluster":  # ieșire din zonă fără revenire; linia de servire se ignoră
+            if not p["count_departures"]:
+                pass
+            elif shape == "cluster":  # ieșire din zonă fără revenire; linia de servire se ignoră
                 self._cluster_departures(q, ft, px_scale)
             elif line is not None:  # "line": după partea liniei pe care stă fiecare om
                 self._departures(q, line, ft, px_scale, count_disappear)
@@ -240,16 +246,17 @@ class ToiletsModule(Module):
 
             if ft.t - q.last_emit >= p["every_s"] or ft.t < q.last_emit:
                 q.last_emit = ft.t
+                counting = bool(p["count_departures"])
                 self.emit("metric", q.zone_id, {
                     "people": int(round(q.people_ema)),
                     "at_least": shape == "cluster",
                     "people_yolo": n_yolo,
                     "people_by_length": n_len,
-                    "served_total": q.served_total,
+                    "served_total": q.served_total if counting else None,
                     "duplicates_merged": q.duplicates,
-                    "served_per_min": round(rate, 2),
-                    "rate_source": source,
-                    "est_wait_min": None if q.wait_ema is None else round(q.wait_ema, 1),
+                    "served_per_min": round(rate, 2) if counting else None,
+                    "rate_source": source if counting else "off",
+                    "est_wait_min": round(q.wait_ema, 1) if counting and q.wait_ema is not None else None,
                 })
 
     def _departures(self, q: _Queue, line, ft, px_scale: float, count_disappear: bool):
@@ -316,7 +323,11 @@ class ToiletsModule(Module):
         for per in ft.ended:
             if per.id in q.out_pending:
                 t0, _ = q.out_pending.pop(per.id)
-                q.lost_pending[per.id] = (t0, per.foot, ft.t)
+                # pierdut înainte de termen: rămâne în așteptare (un om nou apărut lângă el = a revenit).
+                # În mulțimea deasă e des un track rupt, nu o plecare (cam_queue_real 620–825 s: 24 de
+                # plecări numărate față de 6 reale; cu False: 10): de aceea se poate opri din params.
+                if p["count_lost_after_exit"]:
+                    q.lost_pending[per.id] = (t0, per.foot, ft.t)
             q.in_time.pop(per.id, None)
         for store in (q.out_pending, q.lost_pending):
             for pid, v in list(store.items()):
