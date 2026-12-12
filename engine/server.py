@@ -9,6 +9,7 @@ Implicit: cam_queue_many.
 Endpoint-uri:
     GET  /cameras                    lista camerelor + starea lor
     POST /cameras/{id}/restart       repornește clipul de la start_s
+    GET/POST /blur                   comutatorul „Blur” (implicit oprit) pe camerele cu oameni reali
     GET  /video/{id}                 MJPEG cu chenare, ID-uri și zone
     GET  /state                      ultima valoare pentru fiecare (modul, cameră, zonă)
     WS   /ws                         toate evenimentele, pe măsură ce apar
@@ -93,6 +94,26 @@ def restart(camera_id: str):
     p = _pipeline(camera_id)
     p.restart()
     return {"ok": True, "camera_id": camera_id, "start_s": p.cfg["start_s"]}
+
+
+@app.get("/blur")
+def get_blur():
+    """Starea comutatorului „Blur” pe camerele care îl au (cele cu `blur_people` în cameras.json)."""
+    cams = {cid: p.blur_on for cid, p in PIPELINES.items() if p.cfg.get("blur_people")}
+    return {"on": any(cams.values()), "available": bool(cams), "cameras": cams}
+
+
+@app.post("/blur")
+def set_blur(body: dict = Body(...)):
+    """{"on": true|false, "camera_id": opțional}: pornește / oprește blurul (capete + blur ușor pe
+    tot cadrul) în fluxul afișat, pe toate camerele cu oameni reali sau doar pe una."""
+    if not isinstance(body.get("on"), bool):
+        raise HTTPException(422, 'trimite {"on": true} sau {"on": false}')
+    only = body.get("camera_id")
+    for cid, p in PIPELINES.items():
+        if only in (None, cid):
+            p.set_blur(body["on"])
+    return get_blur()
 
 
 @app.get("/state")
@@ -217,19 +238,22 @@ def frame(camera_id: str, request: Request, t: float = 0.0, raw: bool = False, l
           stream: bool = False):
     """Un cadru din clipul camerei, la secunda t. Cadrul stă doar în memorie (nu se scrie pe disc,
     `Cache-Control: no-store`).
-      - camerele cu oameni reali (`blur_people`): blurat ca în fluxul afișat;
-      - `raw=1`: NEBLURAT, pentru unealta de zone; doar pentru cereri de pe acest calculator
-        (localhost), altfel rămâne blurat;
-      - `light=<fracție din lățime>`: alt nivel al blurului ușor (pentru comparație, /tools/blur);
+      - ca în fluxul afișat: neblurat, dacă comutatorul „Blur” al camerei e oprit (implicit);
+      - cu „Blur” pornit: blurat; `raw=1` îl dă totuși neblurat pentru unealta de zone, doar
+        pentru cereri de pe acest calculator (localhost);
+      - `light=<fracție din lățime>`: previzualizarea blurului cu acel nivel (/tools/blur);
       - `stream=1`: la mărimea și calitatea JPEG a fluxului afișat."""
     cfg = _camera_for_zones(camera_id)
     img = _read_frame(cfg, max(0.0, t))
     blurred = "none"
+    if light is not None and not 0.0 <= light <= 0.05:
+        raise HTTPException(422, "light trebuie să fie între 0 și 0.05 (fracție din lățimea cadrului)")
     if cfg.get("blur_people"):
+        p = PIPELINES.get(cfg["id"])
+        blur_on = p.blur_on if p is not None else bool(cfg.get("blur_on"))
         local = request.client is not None and request.client.host in LOOPBACK
-        if not (raw and local):
-            if light is not None and not 0.0 <= light <= 0.05:
-                raise HTTPException(422, "light trebuie să fie între 0 și 0.05 (fracție din lățimea cadrului)")
+        # blurat dacă se cere o previzualizare a blurului (light=) sau dacă comutatorul „Blur” e pornit
+        if light is not None or (blur_on and not (raw and local)):
             img, blurred = _blur_like_stream(img, cfg, light)
     quality = 90
     if stream:

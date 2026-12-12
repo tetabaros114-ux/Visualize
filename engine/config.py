@@ -16,7 +16,8 @@ CAMERA_DEFAULTS = {
     "model": "yolo26s.pt",
     "imgsz": 960,
     "conf": 0.25,
-    "blur_people": False,
+    "blur_people": False,   # modul de blur al comutatorului „Blur”: False (camera n-are) | "heads" | "full" | "boxes"
+    "blur_on": False,       # starea comutatorului la pornire (implicit oprit)
     "blur_sigma": 0.015,    # blurul puternic ("full" și capetele la "heads"): sigma, ca fracție din lățimea cadrului
     "blur_light_sigma": 0.0035,  # "heads": blurul ușor pe tot cadrul (fracție din lățime)
     "blur_head_frac": 0.30,      # "heads": capul = partea de sus a chenarului (fracție din înălțime)

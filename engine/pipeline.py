@@ -198,6 +198,8 @@ class Processor:
         self._pending_zones = None
         self._full_reset = False
         self._head_hold: dict[int, tuple] = {}  # id ByteTrack → (chenar, când l-am văzut ultima dată)
+        # comutatorul „Blur”: oprit implicit (blur_on din cameras.json); pornit = modul din blur_people
+        self.blur_on = bool(cfg.get("blur_on")) and bool(cfg.get("blur_people"))
         self._apply_zones(load_zones(cfg.get("zones") or self.id))
         self.gen = None
         self.last_ft: FrameTracks | None = None
@@ -277,8 +279,9 @@ class Processor:
         out = None
         if render:
             cfg = self.cfg
-            boxes = self._blur_boxes(detections, t) if cfg["blur_people"] == "heads" else None
-            out = draw(image, ft, detections, ft.zones, cfg["blur_people"], cfg["blur_sigma"], self.line_counts,
+            mode = cfg["blur_people"] if self.blur_on else False
+            boxes = self._blur_boxes(detections, t) if mode == "heads" else None
+            out = draw(image, ft, detections, ft.zones, mode, cfg["blur_sigma"], self.line_counts,
                        boxes, cfg["blur_light_sigma"], cfg["blur_head_frac"])
         return ft, out
 
@@ -318,6 +321,18 @@ class CameraPipeline:
         if self.processor is not None:
             self.processor.set_zones(data)
 
+    @property
+    def blur_on(self) -> bool:
+        if self.processor is not None:
+            return self.processor.blur_on
+        return bool(self.cfg.get("blur_on")) and bool(self.cfg.get("blur_people"))
+
+    def set_blur(self, on: bool) -> bool:
+        """Comutatorul „Blur” (doar camerele cu `blur_people` îl au). Întoarce starea nouă."""
+        if self.processor is not None and self.cfg.get("blur_people"):
+            self.processor.blur_on = bool(on)
+        return self.blur_on
+
     def info(self) -> dict:
         f = self.source.latest()
         return {
@@ -326,7 +341,7 @@ class CameraPipeline:
             "people": self.people, "proc_fps": round(self.proc_fps, 1),
             "pos_s": round(f.pos_s, 2) if f else None, "fps": self.source.fps,
             "start_s": self.cfg["start_s"], "end_s": self.cfg["end_s"],
-            "blur_people": self.cfg["blur_people"], "credit": self.cfg.get("credit"),
+            "blur_people": self.cfg["blur_people"], "blur_on": self.blur_on, "credit": self.cfg.get("credit"),
             "public_name": self.cfg.get("public_name"), "public_kind": self.cfg.get("public_kind"),
             "video": f"/video/{self.id}",
             "zones_id": self.cfg.get("zones") or self.id,
@@ -369,4 +384,5 @@ class CameraPipeline:
                 bus.publish("status", "camera", self.id, None, {
                     "people": self.people, "proc_fps": round(self.proc_fps, 1),
                     "pos_s": round(f.pos_s, 2), "gen": f.gen,
+                    "blur_on": self.blur_on, "blur_available": bool(cfg.get("blur_people")),
                 })

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import BlurToggle from "@/components/BlurToggle";
 import { engineUrl, restartCamera, useCameras, useEngine } from "@/lib/engine";
 
 export default function LivePage() {
@@ -16,10 +17,13 @@ export default function LivePage() {
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
-      <header>
-        <p className="text-sm font-semibold uppercase tracking-wide text-electric">Camere</p>
-        <h1 className="mt-1 text-3xl font-semibold">Ce vede sistemul acum</h1>
-        <p className="text-sm text-muted">Clipuri înregistrate, rulate la viteză reală · YOLO26 + ByteTrack · zonele și liniile desenate</p>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-wide text-electric">Camere</p>
+          <h1 className="mt-1 text-3xl font-semibold">Ce vede sistemul acum</h1>
+          <p className="text-sm text-muted">Clipuri înregistrate, rulate la viteză reală · YOLO26 + ByteTrack · zonele și liniile desenate</p>
+        </div>
+        <BlurToggle />
       </header>
 
       {running.length > 1 && (

@@ -20,7 +20,7 @@ Se completează pe parcursul hackathonului.
 - CAUCAFall, Mendeley Data (CC BY 4.0) – dacă e folosit
 - Roboflow Universe: fallen-person-uhif8 (CC BY 4.0) – dacă e folosit
 - `data/sintetic/` (toilets_queue_few, toilets_queue_many, booth_busy, fall_yes_plaza, restricted_backstage): clipuri sintetice 3D, făcute de echipă înainte de eveniment, doar ca date de test, randate în Blender [Ștefan completează unealta]; conținut generat cu AI, marcat ca atare (Art. 9.2). Vin cu cifrele corecte pe cadru (`ground_truth_per_frame.json`, `events.csv`).
-- `data/coada/laziz_demo.mp4` (50 s tăiate din filmarea brută, fără sunet și fără metadate): filmare proprie, coadă reală la un local, cu acordul managerului, filmată din spate, fețele nu sunt păstrate, oamenii sunt blurați în afișare.
+- `data/coada/laziz_demo.mp4` (50 s tăiate din filmarea brută, fără sunet și fără metadate): filmare proprie, coadă reală la un local, cu acordul managerului și al clienților, filmată din spate. Din 12 dec oamenii apar implicit NEBLURAȚI în fluxul afișat; interfața are un comutator „Blur” (blur puternic pe capete + blur ușor pe tot cadrul). [Ștefan: verifică formularea. Textul de dinainte spunea „fețele nu sunt păstrate, oamenii sunt blurați în afișare”, ceea ce nu mai e adevărat cu blurul oprit implicit.]
 
 ## Instrumente AI
 - Claude Code (Anthropic): asistent de programare pentru engine și web
@@ -33,7 +33,8 @@ Se completează pe parcursul hackathonului.
 - 12 dec: modulul `engine/modules/toilets.py` și `engine/tools/eval_toilets.py` au fost generate cu Claude Code.
 - 12 dec: modulul `engine/modules/booth.py` și `engine/tools/eval_booth.py` au fost generate cu Claude Code.
 - 12 dec: scheletul web (`web/app/(screens)/`, `/fan`, `/embed/fan`, `/sponsor`, `web/components/`) a fost generat cu Claude Code, după brief-ul de design și kitul de brand al lui Flo.
-- 12 dec: zonele `exclude`, blurul pe capete (`blur_heads` în `engine/pipeline.py`) și pagina `/tools/blur` au fost generate cu Claude Code. Cadrele neblurate ale filmării reale se văd doar local, în unealta de zone; nu au fost date unui instrument AI.
+- 12 dec: zonele `exclude`, blurul pe capete (`blur_heads` în `engine/pipeline.py`) și pagina `/tools/blur` au fost generate cu Claude Code. Filmarea reală a fost prelucrată local (YOLO pe Mac). Claude Code a văzut din ea două foi de contact cu miniaturi (la alegerea segmentelor) și câteva cadre blurate (la verificarea blurului); restul lucrului a fost pe cifre (chenare, treceri, numărători).
+- 12 dec: comutatorul „Blur” (`GET/POST /blur`, `web/components/BlurToggle.tsx`) a fost generat cu Claude Code.
 - (de completat pe parcurs)
 
 ## Filmări cu oameni

@@ -200,7 +200,7 @@ export default function ZoneEditor() {
           </span>
         )}
         <span className="text-sm opacity-60">
-          Cadrul e neblurat doar pe acest calculator (localhost) și nu se salvează pe disc.
+          Cadrul nu se salvează pe disc. Cu „Blur” pornit, rămâne neblurat doar pe acest calculator (localhost).
         </span>
       </header>
 

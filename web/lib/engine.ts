@@ -30,6 +30,8 @@ export type CameraInfo = {
   credit?: string | null;
   public_name?: string | null;
   public_kind?: string | null;
+  blur_people?: string | boolean | null;
+  blur_on?: boolean;
 };
 
 /* --- datele modulelor (schema din CLAUDE.md) --- */
@@ -160,4 +162,13 @@ export function useCameras(refreshMs = 3000): CameraInfo[] {
 
 export function restartCamera(id: string) {
   return fetch(`${engineUrl()}/cameras/${id}/restart`, { method: "POST" });
+}
+
+/** Comutatorul „Blur”: pornește / oprește blurul pe toate camerele cu oameni reali. */
+export function setBlur(on: boolean) {
+  return fetch(`${engineUrl()}/blur`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ on }),
+  });
 }
