@@ -148,7 +148,7 @@ export function ZoneCard({ z, i }: { z: Zone; i: number }) {
 
 /* ---------- graficul mare: densitatea unei zone pe intervale ---------- */
 export type Range = "15" | "30" | "60" | "day";
-const RANGES: { id: Range; label: string }[] = [
+export const RANGES: { id: Range; label: string }[] = [
   { id: "15", label: "15 min" },
   { id: "30", label: "30 min" },
   { id: "60", label: "1 oră" },
@@ -164,6 +164,17 @@ function niceScale(max: number) {
   const ticks: number[] = [];
   for (let t = 0; t <= top + 1e-9; t += step) ticks.push(Math.round(t * 100) / 100);
   return { top, ticks };
+}
+
+/** Scala graficului de densitate: aproape de praguri, scala întreagă (0–10, cu pragurile);
+ *  altfel scala după valori (pragurile ar strivi barele la sol). */
+export function densityScale(maxV: number, yellow: number) {
+  const near = maxV >= yellow * 0.5;
+  if (!near) return { near, ...niceScale(maxV * 1.25) };
+  const top = Math.max(10, Math.ceil((maxV * 1.2) / 2) * 2);
+  const ticks: number[] = [];
+  for (let t = 0; t <= top; t += 2) ticks.push(t);
+  return { near, top, ticks };
 }
 
 /** Barele pe intervale pentru o serie: 15 bare, de 1, 2 sau 4 minute (sau cât iese din ziua de azi). */
@@ -193,11 +204,8 @@ export function DensityChartCard({ zones, i }: { zones: Zone[]; i: number }) {
   const d = deltaAgo(seriesOf(h, z.camera_id, z.zone_id), "density", 10);
   const yellow = z.crowd?.density_yellow ?? 4;
   const red = z.crowd?.density_red ?? 6;
-  const maxV = Math.max(...bars.vals.map((v) => v ?? 0), z.num);
-  // aproape de praguri: scala întreagă, cu pragurile; altfel scala după valori (pragurile ar strivi barele)
-  const near = maxV >= yellow * 0.5;
-  const sc = near ? { top: Math.max(10, Math.ceil((maxV * 1.2) / 2) * 2), ticks: [] as number[] } : niceScale(maxV * 1.25);
-  if (near) for (let t = 0; t <= sc.top; t += 2) sc.ticks.push(t);
+  const sc = densityScale(Math.max(...bars.vals.map((v) => v ?? 0), z.num), yellow);
+  const near = sc.near;
   return (
     <div className="card cc" {...anim(i)} style={{ flex: "1 1 0", minHeight: 300 }}>
       <div className="cc-h">
