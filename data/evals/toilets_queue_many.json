@@ -15,6 +15,15 @@
    "value": 2
   },
   {
+   "label": "renunță",
+   "value": 1
+  },
+  {
+   "label": "rata de renunțare",
+   "value": 33,
+   "unit": "%"
+  },
+  {
    "label": "timp estimat",
    "value": 4.9,
    "unit": "min"
@@ -39,13 +48,31 @@
    "label": "oameni la coadă (maxim)",
    "engine": 14,
    "truth": 16
+  },
+  {
+   "label": "renunțări",
+   "engine": 1,
+   "truth": 1
+  },
+  {
+   "label": "renunțări false",
+   "value": 0
   }
  ],
- "features": [],
+ "features": [
+  {
+   "id": "abandon",
+   "label": "Renunțare la coadă",
+   "active": true,
+   "passed": true,
+   "target": "1 din 1",
+   "result": "1 din 1, 0 false"
+  }
+ ],
  "note": "În coada deasă YOLO vede cam jumătate din oameni; cifra afișată vine din lungimea cozii. A treia plecare e ratată: omul dispare în cabină fără să treacă linia.",
  "video": "/cazuri/toilets_queue_many.mp4",
  "video_info": {
-  "mb": 3.2,
+  "mb": 3.19,
   "fps": 12.0,
   "frames": 240,
   "width": 1280,
@@ -131,10 +158,17 @@
    ]
   },
   "abandonments": {
-   "count": 0,
-   "frames": [],
-   "time_s": [],
-   "active": false
+   "count": 1,
+   "frames": [
+    409
+   ],
+   "time_s": [
+    17.0
+   ],
+   "who": [
+    "QUIT"
+   ],
+   "active": true
   },
   "people_in_queue": {
    "first": 10,
@@ -154,7 +188,14 @@
    "duplicates_merged": 1,
    "served_per_min": 2.58,
    "rate_source": "blend",
-   "est_wait_min": 4.9
+   "est_wait_min": 4.9,
+   "abandoned_total": 1,
+   "abandon_rate": 0.33,
+   "last_abandon": {
+    "track_id": 1,
+    "t": 17.0,
+    "waited_s": 14.8
+   }
   }
  },
  "diff": {
@@ -176,7 +217,7 @@
   },
   "abandonments": {
    "truth": 1,
-   "engine": 0
+   "engine": 1
   },
   "people_in_queue": {
    "mean_abs_error_shown": 2.97,
@@ -434,5 +475,5 @@
    ]
   ]
  },
- "generated_at": 1797115050
+ "generated_at": 1797115410
 }

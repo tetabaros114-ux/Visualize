@@ -39,9 +39,22 @@
    "label": "oameni la coadă (maxim)",
    "engine": 3,
    "truth": 3
+  },
+  {
+   "label": "renunțări false",
+   "value": 0
   }
  ],
- "features": [],
+ "features": [
+  {
+   "id": "abandon",
+   "label": "Renunțare la coadă",
+   "active": true,
+   "passed": true,
+   "target": "nicio renunțare falsă",
+   "result": "0 renunțări false"
+  }
+ ],
  "note": null,
  "video": "/cazuri/toilets_queue_few.mp4",
  "video_info": {
@@ -148,7 +161,8 @@
    "count": 0,
    "frames": [],
    "time_s": [],
-   "active": false
+   "who": [],
+   "active": true
   },
   "people_in_queue": {
    "first": 2,
@@ -168,7 +182,10 @@
    "duplicates_merged": 0,
    "served_per_min": 3.44,
    "rate_source": "blend",
-   "est_wait_min": 0.8
+   "est_wait_min": 0.8,
+   "abandoned_total": 0,
+   "abandon_rate": 0.0,
+   "last_abandon": null
   }
  },
  "diff": {
@@ -448,5 +465,5 @@
    ]
   ]
  },
- "generated_at": 1797115041
+ "generated_at": 1797115401
 }

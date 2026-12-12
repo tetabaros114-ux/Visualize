@@ -234,6 +234,7 @@ class Toilets(Case):
         self.count = {int(r["frame"]): int(r[self.count_col]) for r in rows}
         self.e_arrive: list[int] = []
         self.e_abandon: list[int] = []
+        self.ab_who: list = []
         self.series: list[list] = []
         self.shown: dict[int, int] = {}
         self.yolo: dict[int, int] = {}
@@ -258,7 +259,10 @@ class Toilets(Case):
             self.banner(frame, "PLECARE (a intrat la toaleta)", MINT)
         ab = getattr(q, "abandoned_total", 0)
         if ab > self._last["ab"]:
-            self.e_abandon.append(frame)
+            la = q.last_abandon or {}
+            per = next((x for x in list(ft.people) + list(ft.tentative) + list(ft.ended) if x.id == la.get("track_id")), None)
+            self.e_abandon.append(frame_of(la.get("t", t)))
+            self.ab_who.append(self.who(frame, per.box) if per is not None else None)
             self.banner(frame, "RENUNTARE: a plecat de la coada", YELLOW, 48)
         self._last = {"in": n_in, "served": q.served_total, "ab": ab}
         self.shown[frame] = int(round(q.people_ema)) if q.people_ema is not None else 0
@@ -286,7 +290,8 @@ class Toilets(Case):
         yolo = np.array([self.yolo[f] for f in warm])
         last = [e for e in r["events"] if e["module"] == "toilets"][-1]["data"]
         feature_on = "abandoned_total" in last and last.get("abandoned_total") is not None
-        ab_ok = len(self.e_abandon) == len(self.t_quit)
+        ab_pairs, _ab_miss, ab_extra = match(self.t_quit, self.e_abandon, 96, 96)
+        ab_ok = len(ab_pairs) == len(self.t_quit) and not ab_extra
         truth = {
             "service_line_crossings": {"count": len(self.t_served), "frames": self.t_served,
                                        "time_s": [sec_of(f) for f in self.t_served]},
@@ -301,7 +306,8 @@ class Toilets(Case):
                            "duplicates_merged": len(dups)},
             "arrivals": {"count": len(self.e_arrive), "frames": self.e_arrive, "time_s": [sec_of(f) for f in self.e_arrive]},
             "abandonments": {"count": len(self.e_abandon), "frames": self.e_abandon,
-                             "time_s": [sec_of(f) for f in self.e_abandon], "active": feature_on},
+                             "time_s": [sec_of(f) for f in self.e_abandon], "who": self.ab_who,
+                             "active": feature_on},
             # început / sfârșit = mediana cifrei afișate în secundele 2–5 și în ultimele 2 s (la pornire
             # încă nu e nimeni confirmat, deci primul cadru nu spune nimic)
             "people_in_queue": {"first": int(np.median([self.shown[f] for f in warm if f <= frame_of(5)])),
@@ -326,14 +332,17 @@ class Toilets(Case):
                     {"label": "plecări numărate în plus", "value": len(p_extra)},
                     {"label": "sosiri", "engine": len(a_ok), "truth": len(self.t_arrive)},
                     {"label": "oameni la coadă (maxim)", "engine": int(shown.max()), "truth": max(self.count.values())}]
-        features = []
+        features = [{"id": "abandon", "label": "Renunțare la coadă", "active": feature_on,
+                     "passed": ab_ok if feature_on else False,
+                     "target": f"{len(self.t_quit)} din {len(self.t_quit)}" if self.t_quit else "nicio renunțare falsă",
+                     "result": (f"{len(ab_pairs)} din {len(self.t_quit)}, {len(ab_extra)} false" if self.t_quit
+                                else f"{len(ab_extra)} renunțări false") if feature_on else "oprită"}]
         if feature_on:
-            features.append({"id": "abandon", "label": "Renunțare la coadă", "active": True, "passed": ab_ok,
-                             "target": f"{len(self.t_quit)} din {len(self.t_quit)}" if self.t_quit else "0 alarme",
-                             "result": f"{len(self.e_abandon)} găsite, {len(self.t_quit)} în adevăr"})
-            accuracy.append({"label": "renunțări", "engine": len(self.e_abandon), "truth": len(self.t_quit)})
             if self.t_quit:
-                outputs.insert(2, {"label": "renunțări", "value": len(self.e_abandon)})
+                accuracy.append({"label": "renunțări", "engine": len(ab_pairs), "truth": len(self.t_quit)})
+                outputs.insert(2, {"label": "renunță", "value": len(self.e_abandon)})
+                outputs.insert(3, {"label": "rata de renunțare", "value": round(100 * last["abandon_rate"]) if last.get("abandon_rate") is not None else None, "unit": "%"})
+            accuracy.append({"label": "renunțări false", "value": len(ab_extra)})
         series = [[sec_of(f), self.count[f], self.shown[f], self.yolo[f]] for f in frames[::6]]
         return {"truth": truth, "engine": engine, "diff": diff, "outputs": outputs, "accuracy": accuracy,
                 "features": features,
@@ -510,6 +519,29 @@ class Restricted(Case):
 
 
 CASES: list[type[Case]] = [QueueFew, QueueMany, Booth, Restricted]
+PARAM_OVER: dict = {}   # --param cheie=valoare: params de zonă suprascriși doar pentru rularea asta (funcții în probă)
+
+
+class zone_params:
+    """Suprascrie params din fișierele de zone cât ține blocul `with` (ca --param din eval_toilets)."""
+
+    def __init__(self, over: dict):
+        self.over = over
+
+    def __enter__(self):
+        from .. import pipeline as P
+        self.P, self.orig = P, P.ZoneSet.from_dict
+        if self.over:
+            orig, over = self.orig, self.over
+
+            def patched(d, cid=""):
+                zs = orig(d, cid)
+                zs.params = {**zs.params, **over}
+                return zs
+            P.ZoneSet.from_dict = staticmethod(patched)
+
+    def __exit__(self, *exc):
+        self.P.ZoneSet.from_dict = self.orig
 
 
 def run_case(cls: type[Case], video: bool = True) -> dict | None:
@@ -542,7 +574,8 @@ def run_case(cls: type[Case], video: bool = True) -> dict | None:
         case.before_run()
         t0 = time.time()
         try:
-            r = run_clip.run(cls.camera_id, on_frame=on_frame, cfg_over=cls.cfg_over)
+            with zone_params(PARAM_OVER):
+                r = run_clip.run(cls.camera_id, on_frame=on_frame, cfg_over=cls.cfg_over)
         finally:
             case.after_run()
         info = vid.close() if vid else None
@@ -594,7 +627,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("scenarios", nargs="*", help="implicit: toate")
     ap.add_argument("--no-video", action="store_true")
+    ap.add_argument("--param", action="append", default=[], metavar="cheie=valoare",
+                    help="suprascrie un param de zonă doar pentru rularea asta (de ex. --param count_abandon=true)")
+    ap.add_argument("--out", help="alt folder pentru JSON-uri (probe), în loc de data/evals")
     a = ap.parse_args()
+    for kv in a.param:
+        k, v = kv.split("=", 1)
+        try:
+            PARAM_OVER[k] = json.loads(v)
+        except ValueError:
+            PARAM_OVER[k] = v
+    if a.out:
+        global EVALS
+        EVALS = Path(a.out)
     by_id = {c.id: c for c in CASES}
     for sid in a.scenarios or list(by_id):
         if sid not in by_id:

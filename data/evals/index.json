@@ -1,5 +1,5 @@
 {
- "generated_at": 1797115071,
+ "generated_at": 1797115410,
  "cases": [
   {
    "id": "toilets_queue_few",
@@ -9,7 +9,16 @@
    "passed": true,
    "title": "Toalete, coadă scurtă",
    "video": "/cazuri/toilets_queue_few.mp4",
-   "features": []
+   "features": [
+    {
+     "id": "abandon",
+     "label": "Renunțare la coadă",
+     "active": true,
+     "passed": true,
+     "target": "nicio renunțare falsă",
+     "result": "0 renunțări false"
+    }
+   ]
   },
   {
    "id": "toilets_queue_many",
@@ -19,7 +28,16 @@
    "passed": true,
    "title": "Toalete, coadă lungă",
    "video": "/cazuri/toilets_queue_many.mp4",
-   "features": []
+   "features": [
+    {
+     "id": "abandon",
+     "label": "Renunțare la coadă",
+     "active": true,
+     "passed": true,
+     "target": "1 din 1",
+     "result": "1 din 1, 0 false"
+    }
+   ]
   },
   {
    "id": "booth_busy",

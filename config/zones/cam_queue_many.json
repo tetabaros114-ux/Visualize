@@ -121,5 +121,8 @@
       "in_direction": "up"
     }
   ],
-  "params": {}
+  "params": {
+    "count_abandon": true,
+    "_count_abandon_doc": "13 dec: renunțările la coadă (engine/modules/toilets.py) au trecut evaluarea pe clipurile sintetice: 1 din 1 pe toilets_queue_many (omul cu șapca galbenă), 0 pe toilets_queue_few (engine/tools/eval_all.py)."
+  }
 }

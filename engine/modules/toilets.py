@@ -40,6 +40,18 @@ iese din memorie imediat ce e văzut în afara zonei sau într-o zonă `exclude`
 **Dubluri:** două plecări la < `dedup_s` (1,5 s) și < `dedup_px` (80 px) pe linie = una singură
 (același om cu track-ul rupt).
 
+**Renunțare** (`count_abandon`, implicit oprit; doar pentru "line"): un om confirmat care a stat în
+zona cozii cel puțin `abandon_min_s` (5 s, cumulat) și apoi e văzut afară, dincolo de capătul de
+intrare al cozii (de partea de afară a liniei `entry` a zonei, la > 12 px de ea; fără linie de
+intrare: dincolo de capătul axei cozii), fără să fi fost numărat la plecări. Se numără dacă nu
+revine în zonă `abandon_confirm_s` (2 s) sau dacă tracker-ul îl pierde acolo, afară. Evenimentul
+de stare primește `abandoned_total`, `abandon_rate` (renunțări / (renunțări + plecări)) și
+`last_abandon`; în plus, la fiecare renunțare pleacă un eveniment separat:
+    { "type": "metric", "module": "queue_events", "zone_id": <zona>,
+      "data": { "kind": "abandon", "track_id": 7, "t": 17.2, "waited_s": 14.1,
+                "abandoned_total": 1, "abandon_rate": 0.33 } }
+(alt `module`, ca paginile care citesc starea cozii să nu-l confunde cu ea).
+
 **Totaluri:** plecările și ritmul rămân peste bucla clipului; la repornirea camerei
 (`POST /cameras/{id}/restart`) modulul pornește de la zero.
 
@@ -68,6 +80,9 @@ class _Queue:
         # totaluri: rămân peste bucla clipului (se resetează doar la repornirea camerei)
         self.departures: deque = deque()  # momentele plecărilor, pe ceasul modulului (self.clock)
         self.served_total = 0
+        self.abandoned_total = 0
+        self.last_abandon: dict | None = None
+        self.entry_id: str | None = None   # linia de intrare a cozii (pentru renunțări), dacă există
         self.duplicates = 0
         self.wait_ema: float | None = None
         self.clock_start: float | None = None
@@ -85,6 +100,10 @@ class _Queue:
         self.out_pending: dict[int, tuple] = {}   # om → (t ieșire, picior la ieșire)
         self.lost_pending: dict[int, tuple] = {}  # om ieșit și apoi pierdut → (t ieșire, ultimul picior, t pierdut)
         self.in_time: dict[int, float] = {}       # om → cât a stat în zonă (cumulat)
+        # renunțări: timpul stat la coadă și ieșirile pe la intrare care așteaptă confirmarea
+        self.queued_s: dict[int, float] = {}      # om → cât a stat în zona cozii (cumulat)
+        self.ab_pending: dict[int, float] = {}    # om → de când e afară, dincolo de intrare
+        self.abandoned_ids: set[int] = set()
         self.people_ema: float | None = None
         self.seen_in: dict[int, float] = {}       # om → ultima dată văzut în zonă (people_memory_s)
         self.last_emit = -1e9
@@ -114,6 +133,9 @@ class ToiletsModule(Module):
         "return_px": 80.0,           # cluster: un om nou apărut în zonă la < 80 px de unul ieșit și pierdut = a revenit
         "dedup_s": 1.5,              # două plecări la < 1,5 s și < 80 px pe linie = una singură
         "dedup_px": 80.0,            # la 1920 px lățime
+        "count_abandon": False,      # renunțări la coadă (doar "line"); pornit din params pe camerele unde a trecut evaluarea
+        "abandon_min_s": 5.0,        # a stat la coadă cel puțin atât înainte să plece
+        "abandon_confirm_s": 2.0,    # afară, dincolo de intrare, fără să revină
         "every_s": 0.5,
     }
 
@@ -135,6 +157,8 @@ class ToiletsModule(Module):
             if line is None and len(service) == 1:
                 line = service[0]
             q = _Queue(z, line, raw_z.get(z.id), raw_l.get(line.id) if line else None)
+            entry = [ln for ln in self.zones.lines_of_type("entry") if ln.zone == z.id]
+            q.entry_id = entry[0].id if entry else None
             self.queues[z.id] = q
         self._axis_frame = None
 
@@ -227,6 +251,11 @@ class ToiletsModule(Module):
             elif line is not None:  # "line": după partea liniei pe care stă fiecare om
                 self._departures(q, line, ft, px_scale, count_disappear)
 
+            # --- renunțări (au stat la coadă și au ieșit pe la intrare, neserviți)
+            abandon_on = bool(p["count_abandon"]) and shape == "line" and bool(p["count_departures"])
+            if abandon_on:
+                self._abandons(q, lines.get(q.entry_id), ft, px_scale)
+
             # --- oameni la coadă
             in_zone = [per for per in ft.people if q.zone_id in per.zones]
             n_yolo = len(in_zone)
@@ -265,7 +294,58 @@ class ToiletsModule(Module):
                     "served_per_min": round(rate, 2) if counting else None,
                     "rate_source": source if counting else "off",
                     "est_wait_min": round(q.wait_ema, 1) if counting and q.wait_ema is not None else None,
+                    "abandoned_total": q.abandoned_total if abandon_on else None,
+                    "abandon_rate": self._abandon_rate(q) if abandon_on else None,
+                    "last_abandon": q.last_abandon if abandon_on else None,
                 })
+
+    @staticmethod
+    def _abandon_rate(q: _Queue) -> float | None:
+        left = q.abandoned_total + q.served_total
+        return round(q.abandoned_total / left, 2) if left else None
+
+    def _outside_entrance(self, q: _Queue, entry, foot, band: float) -> bool:
+        """Piciorul e afară, dincolo de capătul de intrare al cozii?"""
+        if entry is not None:   # de partea de afară a liniei de intrare, în dreptul ei
+            return entry.signed_dist(foot) * entry.in_side() < -band and -0.5 <= entry.along(foot) <= 1.5
+        if q.axis is None:
+            return False
+        H, origin, u, length, _metric = q.axis   # fără linie de intrare: dincolo de capătul axei cozii
+        s = float((self._to_axis_space(H, np.float32([foot]))[0] - origin) @ u)
+        return s > length
+
+    def _abandons(self, q: _Queue, entry, ft, px_scale: float):
+        p = self.params
+        band = 12.0 * px_scale
+        for per in ft.people:
+            if q.zone_id in per.zones:
+                q.queued_s[per.id] = q.queued_s.get(per.id, 0.0) + min(max(ft.dt, 0.0), 0.5)
+                q.ab_pending.pop(per.id, None)   # s-a întors la coadă
+                continue
+            if per.id in q.served_ids or per.id in q.pending or per.id in q.abandoned_ids:
+                continue
+            if q.queued_s.get(per.id, 0.0) < p["abandon_min_s"]:
+                continue
+            if self._outside_entrance(q, entry, per.foot, band):
+                q.ab_pending.setdefault(per.id, ft.t)
+        for pid, t0 in list(q.ab_pending.items()):
+            if ft.t - t0 >= p["abandon_confirm_s"]:
+                self._abandon(q, pid, t0)
+        for per in ft.ended:
+            if per.id in q.ab_pending:   # pierdut de tracker după ce ieșise pe la intrare
+                self._abandon(q, per.id, q.ab_pending[per.id])
+            q.queued_s.pop(per.id, None)
+
+    def _abandon(self, q: _Queue, pid: int, t: float):
+        q.ab_pending.pop(pid, None)
+        if pid in q.served_ids or pid in q.abandoned_ids:
+            return
+        q.abandoned_ids.add(pid)
+        q.abandoned_total += 1
+        q.last_abandon = {"track_id": pid, "t": round(t, 2), "waited_s": round(q.queued_s.get(pid, 0.0), 1)}
+        self._emit("metric", "queue_events", q.zone_id, {
+            "kind": "abandon", **q.last_abandon, "abandoned_total": q.abandoned_total,
+            "abandon_rate": self._abandon_rate(q)})
 
     def _with_memory(self, q: _Queue, in_zone: list, ft) -> int:
         """Oamenii din zonă, cu memorie scurtă: cine a fost văzut în zonă în ultimele
