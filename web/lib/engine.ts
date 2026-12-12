@@ -2,8 +2,16 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-/** Adresa engine-ului: NEXT_PUBLIC_ENGINE_URL sau același host, portul 8000. */
+/** Adresa engine-ului pentru datele publice (/state, /cameras, /video, /blur, repornire, /ws):
+ *  același domeniu ca site-ul, prin rewrite-urile din next.config.ts (/engine/...). Așa site-ul
+ *  merge și printr-un link public (tunel) spre portul 3000. NEXT_PUBLIC_ENGINE_URL o înlocuiește. */
 export function engineUrl(): string {
+  return process.env.NEXT_PUBLIC_ENGINE_URL || "/engine";
+}
+
+/** Engine-ul direct, pe portul 8000: doar pentru uneltele din /tools (/frame, /zones), care merg
+ *  numai de pe calculatorul pe care rulează VISUALIZE și nu trec prin proxy. */
+export function engineLocalUrl(): string {
   if (process.env.NEXT_PUBLIC_ENGINE_URL) return process.env.NEXT_PUBLIC_ENGINE_URL;
   if (typeof window === "undefined") return "http://localhost:8000";
   return `${window.location.protocol}//${window.location.hostname}:8000`;
@@ -106,21 +114,73 @@ export function useNow(everyMs = 1000): number {
 /** Un eveniment e „proaspăt” dacă a venit în ultimele `maxAgeS` secunde. */
 export const isFresh = (ts: number, now: number, maxAgeS = 15) => !now || now / 1000 - ts < maxAgeS;
 
-/* --- o singură conexiune WebSocket, partajată de toate componentele --- */
+/* --- o singură conexiune, partajată de toate componentele: WebSocket-ul /ws, iar dacă nu trece
+   (proxy sau tunel fără WebSocket), /state citit o dată pe secundă. /state are ultima valoare a
+   fiecărei măsurători, nu și alertele (acelea vin doar pe WebSocket). --- */
 type Store = { connected: boolean; latest: Record<string, EngineEvent> };
 let store: Store = { connected: false, latest: {} };
 const listeners = new Set<() => void>();
 let socket: WebSocket | null = null;
 let retry: ReturnType<typeof setTimeout> | null = null;
+let poll: ReturnType<typeof setInterval> | null = null;
+let slow: ReturnType<typeof setTimeout> | null = null;
+
+const POLL_MS = 1000; // cât de des citim /state cât timp nu avem WebSocket
+const WS_WAIT_MS = 3000; // WebSocket-ul nu s-a deschis în atât: pornim citirea /state
+const WS_RETRY_MS = 5000; // reîncercăm WebSocket-ul (citirea /state merge între timp)
 
 const key = (e: EngineEvent) => `${e.module}|${e.camera_id}|${e.zone_id ?? ""}`;
 const emit = () => listeners.forEach((l) => l());
+const wsOpen = () => socket !== null && socket.readyState === WebSocket.OPEN;
+
+function wsUrl(): string {
+  const base = engineUrl();
+  return (/^https?:/.test(base) ? base : window.location.origin + base).replace(/^http/, "ws") + "/ws";
+}
+
+async function pollState() {
+  try {
+    const r = await fetch(engineUrl() + "/state", { cache: "no-store" });
+    if (!r.ok) throw new Error(`/state: ${r.status}`);
+    const events = (await r.json()) as EngineEvent[];
+    if (wsOpen() || !poll) return; // între timp a pornit WebSocket-ul sau nu mai ascultă nimeni
+    const latest = { ...store.latest };
+    for (const ev of events) latest[key(ev)] = ev;
+    store = { connected: true, latest };
+    emit();
+  } catch {
+    if (!wsOpen() && store.connected) {
+      store = { ...store, connected: false };
+      emit();
+    }
+  }
+}
+
+function startPolling() {
+  if (poll || wsOpen() || !listeners.size) return;
+  poll = setInterval(pollState, POLL_MS);
+  pollState();
+}
+
+function stopPolling() {
+  if (poll) clearInterval(poll);
+  poll = null;
+}
 
 function connect() {
   if (socket || typeof window === "undefined") return;
-  const ws = new WebSocket(engineUrl().replace(/^http/, "ws") + "/ws");
+  let ws: WebSocket;
+  try {
+    ws = new WebSocket(wsUrl());
+  } catch {
+    startPolling();
+    return;
+  }
   socket = ws;
+  if (slow) clearTimeout(slow);
+  slow = setTimeout(startPolling, WS_WAIT_MS);
   ws.onopen = () => {
+    stopPolling();
     store = { ...store, connected: true };
     emit();
   };
@@ -131,16 +191,25 @@ function connect() {
   };
   ws.onclose = () => {
     socket = null;
-    store = { ...store, connected: false };
-    emit();
-    if (listeners.size && !retry) retry = setTimeout(() => ((retry = null), connect()), 1500);
+    if (slow) clearTimeout(slow);
+    slow = null;
+    if (!listeners.size) {
+      store = { ...store, connected: false };
+      emit();
+      return;
+    }
+    startPolling(); // fără WebSocket: datele vin din /state; `connected` îl hotărăște citirea
+    if (!retry) retry = setTimeout(() => ((retry = null), connect()), WS_RETRY_MS);
   };
 }
 
 function subscribe(l: () => void) {
   listeners.add(l);
   connect();
-  return () => listeners.delete(l);
+  return () => {
+    listeners.delete(l);
+    if (!listeners.size) stopPolling();
+  };
 }
 
 const serverStore: Store = { connected: false, latest: {} };

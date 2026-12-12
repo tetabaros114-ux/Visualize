@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { engineUrl } from "@/lib/engine";
+import { engineLocalUrl } from "@/lib/engine";
 
 type Pt = [number, number];
 type ZoneType = "queue" | "corridor" | "front" | "inside" | "restricted" | "crowd" | "area" | "exclude";
@@ -77,7 +77,7 @@ export default function ZoneEditor() {
 
   useEffect(() => {
     if (!camera) return;
-    fetch(`${engineUrl()}/zones/${camera}`)
+    fetch(`${engineLocalUrl()}/zones/${camera}`)
       .then((r) => r.json())
       .then((d) => {
         setZones(d.zones ?? []);
@@ -157,7 +157,7 @@ export default function ZoneEditor() {
     if (!size) return;
     setMsg({ text: "Se salvează…", ok: true });
     try {
-      const res = await fetch(`${engineUrl()}/zones/${camera}`, {
+      const res = await fetch(`${engineLocalUrl()}/zones/${camera}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ frame_size: size, zones, lines }),
@@ -276,7 +276,7 @@ export default function ZoneEditor() {
           // eslint-disable-next-line @next/next/no-img-element
           <img
             ref={imgRef}
-            src={`${engineUrl()}/frame/${camera}?t=${t}&raw=1`}
+            src={`${engineLocalUrl()}/frame/${camera}?t=${t}&raw=1`}
             alt={`Cadrul de la ${t} s`}
             className="block h-auto max-h-[78vh] w-auto max-w-full"
             onLoad={(e) => {

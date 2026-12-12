@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
-import { engineUrl } from "@/lib/engine";
+import { engineLocalUrl } from "@/lib/engine";
 
 const noopSubscribe = () => () => {};
 const NAMES = ["Ușor", "Mediu", "Mai puternic"];
@@ -48,7 +48,7 @@ export default function BlurCompare() {
           {mounted && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={`${engineUrl()}/frame/${camera}?t=${t}&light=${lv}&stream=1`}
+              src={`${engineLocalUrl()}/frame/${camera}?t=${t}&light=${lv}&stream=1`}
               alt={`Cadrul de la ${t} s cu blur ușor ${lv}`}
               className="block h-auto w-full max-w-[1280px] rounded-lg"
             />
