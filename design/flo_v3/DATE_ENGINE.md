@@ -526,3 +526,80 @@ rămas la 9,3–9,8 cadre/s (ca fără vizitatori).
 - Pe site sunt deja `/live.json` și `/clips/` (5 clipuri, 2,3–4,1 MB fiecare), lângă build-ul de
   rezervă (Înregistrare) publicat la 19:10. Lipsește doar codul paginilor pentru modul LIVE.
 - Teste: `engine/.venv/bin/python -m engine.tests.test_live`.
+
+## 8. Cazuri: evaluările pe scenarii, pentru pagina „Cazuri de utilizare” (13 dec)
+
+`engine/.venv/bin/python -m engine.tools.eval_all [scenariu ...] [--no-video]` rulează fiecare scenariu
+care are „adevăr” (clipurile Blender din `data/sintetic/`) prin același `Processor` ca serverul și scrie:
+
+- `data/evals/index.json`: lista scenariilor evaluate (ordinea = ordinea de pe pagină);
+- `data/evals/<scenariu>.json`: ce spune adevărul, ce a găsit engine-ul, diferența;
+- `web/public/cazuri/<scenariu>.mp4`: clipul adnotat de engine (zone, chenare, ID-uri), cu o bandă jos
+  „ADEVAR / ENGINE” și evenimentele engine-ului sus; H.264, 1280×720, 12 cadre/s, 20 s, 3–5 MB
+  (limita e 20 MB). **Nu intră în git** (`*.mp4`), ca `/clips`: se reface cu comanda de mai sus.
+
+JSON-urile intră în git (doar cifre). Pagina le citește la build; după o evaluare nouă e nevoie de un build nou.
+
+**Timp:** clipurile sunt animate la 24 de cadre/s (480 de cadre = 20 s de scenă), dar MP4-urile sursă
+sunt scrise la 30 de cadre/s (16 s). Toți timpii din JSON (`time_s`) sunt **secunde de scenă** (ca în
+adevăr), iar `frames` sunt numere de cadru din clip (cadrul 1 = 0 s; cadrul = 1 + secunda × 24).
+Video-ul adnotat rulează la viteza scenei (20 s), deci `time_s` = `video.currentTime`.
+
+### 8.1 `index.json`
+
+```json
+{ "generated_at": 1797114954,
+  "cases": [
+    { "id": "toilets_queue_few", "file": "toilets_queue_few.json", "case": 1,
+      "camera_id": "cam_queue_few", "passed": true, "title": "Toalete, coadă scurtă",
+      "video": "/cazuri/toilets_queue_few.mp4", "features": [] } ] }
+```
+
+Scenarii (`id` → `case`, `camera_id`): `toilets_queue_few` → 1, `cam_queue_few` · `toilets_queue_many` → 2,
+`cam_queue_many` · `booth_busy` → 3, `cam_booth` · `restricted_backstage` → 4, `cam_restricted` ·
+`fall_yes_plaza` → 5, `cam_fall` · `fall_no_plaza` → 6, `cam_fall_no` · `crowd_surge` → 7, `cam_surge`.
+Un scenariu care lipsește din `index.json` nu a fost încă evaluat (pe pagină: „În lucru”).
+
+### 8.2 `<scenariu>.json`
+
+```json
+{ "id": "booth_busy", "case": 3, "camera_id": "cam_booth", "title": "Standul unui sponsor",
+  "passed": true,
+  "summary": "Oameni trec prin fața standului, unii se opresc, câțiva intră. …",
+  "outputs":  [ { "label": "trec", "value": 25 }, { "label": "se opresc", "value": 10 },
+                { "label": "intră", "value": 5 }, { "label": "timp mediu la stand", "value": 8.8, "unit": "s" } ],
+  "accuracy": [ { "label": "trecători", "engine": 25, "truth": 27 },
+                { "label": "alarme false", "value": 0 } ],
+  "features": [ { "id": "abandon", "label": "Renunțare la coadă", "active": true, "passed": true,
+                  "target": "1 din 1", "result": "1 găsite, 1 în adevăr" } ],
+  "note": "limita cunoscută, o propoziție (sau null)",
+  "video": "/cazuri/booth_busy.mp4",
+  "video_info": { "mb": 4.54, "fps": 12.0, "frames": 240, "width": 1280, "height": 720, "duration_s": 20.0 },
+  "clip": { "file": "data/sintetic/booth_busy/booth_busy.mp4", "width": 1920, "height": 1080,
+            "fps_file": 30.0, "frames": 480, "duration_file_s": 16.0, "fps_scene": 24.0,
+            "duration_scene_s": 20.0, "processed_frames": 240, "processed_every": 2 },
+  "truth": { }, "engine": { }, "diff": { },
+  "series": { "label": "oameni la coadă", "columns": ["time_s", "truth", "engine", "yolo"], "points": [[0.0, 0, 0, 0]] },
+  "generated_at": 1797114954 }
+```
+
+- `passed`: `false` = scenariul nu trece evaluarea (pe pagină „În lucru”, fără cifre). La scenariile vechi e
+  `true` chiar dacă o cifră are o abatere cunoscută: abaterea e în `accuracy` și în `note`.
+- `outputs` („Ce scoate VISUALIZE”): 2–4 cifre, `{label, value, unit?, at_least?}`; `value` poate fi `null`.
+- `accuracy` („Cât de precis”): fie `{label, engine, truth}` („4 din 4”), fie `{label, value}` („alarme false 0”).
+- `features`: funcțiile noi legate de scenariu. `active: false` = funcția nu a trecut evaluarea și e oprită în
+  engine (pe pagină „În lucru: <label>”); `passed` = ținta atinsă pe acest scenariu; `target`, `result` = text.
+- `truth`, `engine`, `diff`: detaliile evaluării, altele la fiecare scenariu (cadre, momente, ID-urile din
+  adevăr); sunt pentru cine vrea să le arate, pagina se poate descurca fără ele.
+- `series` (opțional): o serie în timp adevăr / engine, pentru un grafic mic.
+
+### 8.3 Ce se verifică la fiecare
+
+| Scenariu | Adevăr | Ce compară `eval_all` |
+|---|---|---|
+| `toilets_queue_few` | 4 treceri ale liniei de servire, 5 sosiri, cel mult 3 la coadă | plecările `toilets`, trecerile liniei `Q1_entry`, cifra afișată |
+| `toilets_queue_many` | 3 serviți, 1 renunțare, 2 sosiri, 16 → 14 la coadă | la fel + renunțările |
+| `booth_busy` | 27 de trecători (17 + 10), 10 opriri, 5 intrări | pâlnia `booth`; sensul fiecărui trecător din track-uri |
+| `restricted_backstage` | 4 intrări (K1, K4, K5, K6); K2, K3 nu intră; cel mult 3 în zonă | alertele `safety`, potrivite cu omul din adevăr după chenar |
+| `fall_yes_plaza` / `fall_no_plaza` | 3 căderi a câte 12 s / 9 oameni în posturi joase, zero alerte | alertele de cădere |
+| `crowd_surge` | densitatea pe cadru (`count_per_frame.csv`), valul între 6 și 11 s | densitatea pe jumătăți, alerta „val în mulțime” |

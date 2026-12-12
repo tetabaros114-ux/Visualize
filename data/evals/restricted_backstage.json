@@ -1,0 +1,145 @@
+{
+ "id": "restricted_backstage",
+ "case": 4,
+ "camera_id": "cam_restricted",
+ "title": "Zonă interzisă, backstage",
+ "passed": true,
+ "summary": "Câțiva oameni trec de bandă și intră în zona interzisă; alții doar merg pe lângă ea sau se opresc chiar la margine. VISUALIZE dă alertă doar pentru cei care au intrat cu adevărat.",
+ "outputs": [
+  {
+   "label": "alerte de intrare",
+   "value": 4
+  },
+  {
+   "label": "oameni în zonă (maxim)",
+   "value": 3
+  },
+  {
+   "label": "alerta vine după",
+   "value": 1.17,
+   "unit": "s"
+  }
+ ],
+ "accuracy": [
+  {
+   "label": "intrări prinse",
+   "engine": 4,
+   "truth": 4
+  },
+  {
+   "label": "alarme false",
+   "value": 0
+  },
+  {
+   "label": "oameni în zonă (maxim)",
+   "engine": 3,
+   "truth": 3
+  },
+  {
+   "label": "ieșiri",
+   "engine": 4,
+   "truth": 4
+  }
+ ],
+ "features": [],
+ "note": null,
+ "video": "/cazuri/restricted_backstage.mp4",
+ "video_info": {
+  "mb": 3.24,
+  "fps": 12.0,
+  "frames": 240,
+  "width": 1280,
+  "height": 720,
+  "duration_s": 20.0
+ },
+ "clip": {
+  "file": "data/sintetic/restricted_backstage/restricted_backstage.mp4",
+  "width": 1920,
+  "height": 1080,
+  "fps_file": 30.0,
+  "frames": 480,
+  "duration_file_s": 16.0,
+  "fps_scene": 24.0,
+  "duration_scene_s": 20.0,
+  "processed_frames": 240,
+  "processed_every": 2
+ },
+ "truth": {
+  "entries": 4,
+  "intruders": [
+   "K1",
+   "K4",
+   "K5",
+   "K6"
+  ],
+  "entry_frames": {
+   "K1": 49,
+   "K4": 145,
+   "K5": 157,
+   "K6": 361
+  },
+  "exit_frames": {
+   "K1": 255,
+   "K4": 421,
+   "K5": 417,
+   "K6": 422
+  },
+  "max_in_zone": 3,
+  "never_inside": {
+   "K2": 0.48,
+   "K3": 0.124
+  }
+ },
+ "engine": {
+  "alerts": 4,
+  "alert_frames": [
+   75,
+   157,
+   181,
+   389
+  ],
+  "alerted_people": [
+   "K1",
+   "K4",
+   "K5",
+   "K6"
+  ],
+  "exits": 4,
+  "max_in_zone": 3,
+  "threshold_s": 1.0,
+  "snapshots": 4
+ },
+ "diff": {
+  "caught": [
+   {
+    "id": "K1",
+    "truth_frame": 49,
+    "alert_frame": 75,
+    "delay_s": 1.08
+   },
+   {
+    "id": "K4",
+    "truth_frame": 145,
+    "alert_frame": 157,
+    "delay_s": 0.5
+   },
+   {
+    "id": "K5",
+    "truth_frame": 157,
+    "alert_frame": 181,
+    "delay_s": 1.0
+   },
+   {
+    "id": "K6",
+    "truth_frame": 361,
+    "alert_frame": 389,
+    "delay_s": 1.17
+   }
+  ],
+  "missed": [],
+  "false_alerts": 0,
+  "false_alert_people": [],
+  "max_in_zone": 0
+ },
+ "generated_at": 1797115071
+}

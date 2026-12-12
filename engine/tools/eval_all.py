@@ -1,0 +1,609 @@
+"""Toate scenariile care au „adevăr” (clipurile Blender din data/sintetic), evaluate cu același
+Processor ca serverul, pentru pagina „Cazuri de utilizare”.
+
+    engine/.venv/bin/python -m engine.tools.eval_all                  # toate
+    engine/.venv/bin/python -m engine.tools.eval_all booth_busy       # doar unele
+    engine/.venv/bin/python -m engine.tools.eval_all --no-video       # doar cifrele
+
+Pentru fiecare scenariu scrie:
+  - data/evals/<scenariu>.json: ce spune adevărul, ce a găsit engine-ul, diferența (formatul e în
+    design/flo_v3/DATE_ENGINE.md, secțiunea „Cazuri”);
+  - web/public/cazuri/<scenariu>.mp4: clipul adnotat de engine (zone, chenare, ID-uri) cu o bandă
+    jos „ADEVAR / ENGINE” (H.264, 1280 px, cel mult 20 MB; nu intră în git);
+și la sfârșit data/evals/index.json, cu toate scenariile evaluate până acum.
+
+**Timp:** clipurile Blender sunt animate la 24 de cadre/s (480 de cadre = 20 s de scenă), dar
+MP4-urile sunt scrise la 30 de cadre/s (16 s): timpul din video = timpul din adevăr × 0,8. De aceea
+totul se compară pe NUMĂRUL CADRULUI (cadrul 1 = 0 s; cadrul = 1 + secunda din adevăr × 24). Engine-ul
+procesează un cadru din două (12 pe secundă de scenă), ca în evaluările pe module.
+"""
+import argparse
+import csv
+import json
+import subprocess
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from ..config import ROOT, load_cameras, resolve_source
+from . import run_clip
+
+EVALS = ROOT / "data" / "evals"
+VIDEOS = ROOT / "web" / "public" / "cazuri"
+SCENE_FPS = 24.0
+MAX_MB = 20.0
+
+
+def frame_of(t_s: float) -> int:
+    """Secunda din adevăr (24 de cadre/s) → numărul cadrului (de la 1)."""
+    return int(round(float(t_s) * SCENE_FPS)) + 1
+
+
+def sec_of(frame: int) -> float:
+    return round((frame - 1) / SCENE_FPS, 2)
+
+
+def match(truth: list[int], found: list[int], before: int, after: int):
+    """Potrivire lacomă pe cadre: fiecare moment din adevăr cu cel mai apropiat găsit de engine, de
+    la `before` cadre înainte până la `after` cadre după. → (perechi, ratate, în plus)."""
+    used, pairs, missed = set(), [], []
+    for t in sorted(truth):
+        cands = [(abs(f - t), i) for i, f in enumerate(found) if i not in used and -before <= f - t <= after]
+        if cands:
+            _, i = min(cands)
+            used.add(i)
+            pairs.append((t, found[i]))
+        else:
+            missed.append(t)
+    return pairs, missed, [f for i, f in enumerate(found) if i not in used]
+
+
+def iou(a, b) -> float:
+    iw, ih = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+    if iw <= 0 or ih <= 0:
+        return 0.0
+    inter = iw * ih
+    return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter)
+
+
+def probe(path: str) -> dict:
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries",
+                          "stream=width,height,r_frame_rate,nb_read_packets,duration", "-of", "json", path],
+                         capture_output=True, text=True).stdout
+    s = json.loads(out)["streams"][0]
+    num, den = s["r_frame_rate"].split("/")
+    return {"width": s["width"], "height": s["height"], "fps_file": round(float(num) / float(den), 3),
+            "frames": int(s["nb_read_packets"]), "duration_file_s": round(float(s["duration"]), 3)}
+
+
+class Video:
+    """Clipul adnotat: cadrele engine-ului + banda de jos, trimise la ffmpeg (H.264)."""
+
+    def __init__(self, path: Path, fps: float, width: int = 1280, crf: int = 27):
+        self.path, self.fps, self.width, self.crf = path, fps, width, crf
+        self.proc = None
+        self.n = 0
+
+    def write(self, img: np.ndarray):
+        if self.proc is None:
+            h, w = img.shape[:2]
+            out_w = min(self.width, w) // 2 * 2
+            self.size = (out_w, int(round(h * out_w / w / 2) * 2))
+            gop = max(1, int(round(self.fps)))
+            cmd = ["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}",
+                   "-r", f"{self.fps}", "-i", "-", "-an", "-vf", f"scale={self.size[0]}:{self.size[1]}",
+                   "-c:v", "libx264", "-preset", "medium", "-crf", str(self.crf), "-pix_fmt", "yuv420p",
+                   "-g", str(gop), "-movflags", "+faststart", str(self.path)]
+            self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+        self.proc.stdin.write(img.tobytes())
+        self.n += 1
+
+    def close(self) -> dict | None:
+        if self.proc is None:
+            return None
+        self.proc.stdin.close()
+        if self.proc.wait() != 0:
+            return None
+        return {"mb": round(self.path.stat().st_size / 1e6, 2), "fps": self.fps, "frames": self.n,
+                "width": self.size[0], "height": self.size[1], "duration_s": round(self.n / self.fps, 2)}
+
+
+def draw_hud(img: np.ndarray, lines: list[str], banners: list[tuple[str, tuple]]):
+    """Banda de jos (ADEVAR / ENGINE) și, sus la mijloc, evenimentele engine-ului din ultima secundă.
+    Fără diacritice: fontul OpenCV nu le are."""
+    h, w = img.shape[:2]
+    s = w / 1280
+    lh = int(30 * s)
+    if lines:
+        top = h - lh * len(lines) - int(10 * s)
+        band = img[top:h].copy()
+        img[top:h] = (band * 0.25).astype(np.uint8)
+        for i, text in enumerate(lines):
+            col = (255, 255, 255) if i % 2 == 0 else (253, 231, 153)   # engine = Arctic Blue
+            cv2.putText(img, text, (int(12 * s), top + lh * (i + 1) - int(4 * s)), cv2.FONT_HERSHEY_SIMPLEX,
+                        0.62 * s, col, max(1, int(1.6 * s)), cv2.LINE_AA)
+    y = int(50 * s)
+    uniq = list(dict.fromkeys(banners))   # același eveniment de două ori la rând = o singură etichetă
+    for text, col in uniq[-3:]:
+        (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.8 * s, max(1, int(2 * s)))
+        x = (w - tw) // 2
+        cv2.rectangle(img, (x - int(12 * s), y - th - int(10 * s)), (x + tw + int(12 * s), y + int(10 * s)), col, -1)
+        cv2.putText(img, text, (x, y), cv2.FONT_HERSHEY_SIMPLEX, 0.8 * s, (20, 20, 20), max(1, int(2 * s)), cv2.LINE_AA)
+        y += th + int(28 * s)
+
+
+MINT, YELLOW, CORAL = (162, 213, 57), (106, 212, 245), (116, 97, 255)   # BGR, culorile de stare ale lui Flo
+
+
+class Case:
+    """Un scenariu: adevărul lui, ce urmărește în engine cadru cu cadru și cum le compară."""
+    id = ""
+    case = 0
+    camera_id = ""
+    title = ""
+    summary = ""
+    folder = ""          # data/sintetic/<folder>
+    cfg_over: dict | None = None
+
+    def __init__(self):
+        self.dir = ROOT / "data" / "sintetic" / (self.folder or self.id)
+        self.banners: list[tuple[int, str, tuple]] = []   # (până la cadrul, text, culoare)
+        self.frames: list[int] = []
+        self.load_truth()
+
+    # --- adevărul
+    def events(self) -> list[dict]:
+        return list(csv.DictReader(open(self.dir / "events.csv")))
+
+    def gt_frames(self) -> list[dict]:
+        if not hasattr(self, "_gt"):
+            self._gt = json.load(open(self.dir / "ground_truth_per_frame.json"))["frames"]
+        return self._gt
+
+    def gt_people(self, frame: int) -> list[tuple[str, tuple]]:
+        """Oamenii din adevăr la un cadru: (id, chenar)."""
+        fr = self.gt_frames()[min(max(frame, 1), len(self.gt_frames())) - 1]
+        out = []
+        for p in fr["people"]:
+            if isinstance(p, dict):
+                out.append((p["id"], tuple(p["bbox_px"])))
+            else:
+                out.append((p[0], tuple(p[2:6])))
+        return out
+
+    def who(self, frame: int, box, min_iou: float = 0.2) -> str | None:
+        """Cine e, în adevăr, omul cu chenarul `box` la cadrul `frame` (cea mai bună suprapunere)."""
+        best = max(self.gt_people(frame), key=lambda p: iou(box, p[1]), default=None)
+        return best[0] if best and iou(box, best[1]) >= min_iou else None
+
+    def load_truth(self):
+        pass
+
+    # --- rularea
+    def banner(self, frame: int, text: str, color=MINT, frames: int = 30):
+        self.banners.append((frame + frames, text, color))
+
+    def on_frame(self, frame: int, t: float, ft, proc):
+        pass
+
+    def hud(self, frame: int) -> list[str]:
+        return []
+
+    def before_run(self):
+        pass
+
+    def after_run(self):
+        pass
+
+    def evaluate(self, r: dict) -> dict:
+        raise NotImplementedError
+
+    def module(self, proc, name: str):
+        return next((m for m in proc.modules if m.name == name), None)
+
+
+def spy_departures():
+    """Momentul fiecărei plecări numărate de `toilets` (ca în eval_toilets): [(cameră, t, numărată?)]."""
+    from ..modules import toilets as T
+    log = []
+    orig = T.ToiletsModule._depart
+
+    def spy(self, q, pid, t, *a):
+        before = q.served_total
+        r = orig(self, q, pid, t, *a)
+        log.append((self.camera_id, float(t), q.served_total > before))
+        return r
+    T.ToiletsModule._depart = spy
+    return log, lambda: setattr(T.ToiletsModule, "_depart", orig)
+
+
+class Toilets(Case):
+    """Cozile la toalete: sosiri (linia de intrare), plecări (linia de servire), oameni la coadă."""
+    count_col = "people_in_queue_lane"
+    abandon_target = 0
+
+    def load_truth(self):
+        ev = self.events()
+        self.t_served = [frame_of(e["time_s"]) for e in ev if "crosses the service line" in e["event"]]
+        self.t_arrive = [frame_of(e["time_s"]) for e in ev if "enters" in e["event"] and "queue" in e["event"]
+                         or "joins the back of the queue" in e["event"]]
+        self.t_quit = [frame_of(e["time_s"]) for e in ev if e["id"] == "QUIT" and "leaves the guide" in e["event"]]
+        rows = list(csv.DictReader(open(self.dir / "queue_count_per_frame.csv")))
+        self.count = {int(r["frame"]): int(r[self.count_col]) for r in rows}
+        self.e_arrive: list[int] = []
+        self.e_abandon: list[int] = []
+        self.series: list[list] = []
+        self.shown: dict[int, int] = {}
+        self.yolo: dict[int, int] = {}
+        self._last = {"in": 0, "served": 0, "ab": 0}
+
+    def before_run(self):
+        self.dep_log, self._unspy = spy_departures()
+
+    def after_run(self):
+        self._unspy()
+
+    def on_frame(self, frame, t, ft, proc):
+        m = self.module(proc, "toilets")
+        q = m.queues["Q1"]
+        n_in = proc.line_counts.get("Q1_entry", 0)
+        if n_in > self._last["in"]:
+            for _per, c in ft.crossings:
+                if c.line_id == "Q1_entry" and c.direction > 0:
+                    self.e_arrive.append(frame_of(c.t))
+            self.banner(frame, "SOSIRE LA COADA", MINT)
+        if q.served_total > self._last["served"]:
+            self.banner(frame, "PLECARE (a intrat la toaleta)", MINT)
+        ab = getattr(q, "abandoned_total", 0)
+        if ab > self._last["ab"]:
+            self.e_abandon.append(frame)
+            self.banner(frame, "RENUNTARE: a plecat de la coada", YELLOW, 48)
+        self._last = {"in": n_in, "served": q.served_total, "ab": ab}
+        self.shown[frame] = int(round(q.people_ema)) if q.people_ema is not None else 0
+        self.yolo[frame] = sum(1 for per in ft.people if "Q1" in per.zones)
+
+    def hud(self, frame):
+        upto = lambda xs: sum(1 for f in xs if f <= frame)   # noqa: E731
+        truth = f"ADEVAR  la coada {self.count.get(frame, 0):2d} | sosiri {upto(self.t_arrive)} | plecari {upto(self.t_served)}"
+        eng = (f"ENGINE  la coada {self.shown.get(frame, 0):2d} | sosiri {self._last['in']} | "
+               f"plecari {self._last['served']}")
+        if self.t_quit or self._last["ab"]:
+            truth += f" | renuntari {upto(self.t_quit)}"
+            eng += f" | renuntari {self._last['ab']}"
+        return [truth, eng]
+
+    def evaluate(self, r):
+        deps = [frame_of(t) for cam, t, ok in self.dep_log if ok]
+        dups = [frame_of(t) for cam, t, ok in self.dep_log if not ok]
+        p_ok, p_miss, p_extra = match(self.t_served, deps, 24, 72)
+        a_ok, a_miss, a_extra = match(self.t_arrive, self.e_arrive, 48, 72)
+        frames = sorted(self.shown)
+        warm = [f for f in frames if f >= frame_of(1.5)]     # prima secundă: încă nu e nimeni confirmat
+        truth_n = np.array([self.count[f] for f in warm])
+        shown = np.array([self.shown[f] for f in warm])
+        yolo = np.array([self.yolo[f] for f in warm])
+        last = [e for e in r["events"] if e["module"] == "toilets"][-1]["data"]
+        feature_on = "abandoned_total" in last and last.get("abandoned_total") is not None
+        ab_ok = len(self.e_abandon) == len(self.t_quit)
+        truth = {
+            "service_line_crossings": {"count": len(self.t_served), "frames": self.t_served,
+                                       "time_s": [sec_of(f) for f in self.t_served]},
+            "arrivals": {"count": len(self.t_arrive), "frames": self.t_arrive, "time_s": [sec_of(f) for f in self.t_arrive]},
+            "abandonments": {"count": len(self.t_quit), "frames": self.t_quit, "time_s": [sec_of(f) for f in self.t_quit]},
+            "people_in_queue": {"first": self.count[1], "last": self.count[max(self.count)],
+                                "max": max(self.count.values()), "min": min(self.count.values()),
+                                "median": float(np.median(truth_n))},
+        }
+        engine = {
+            "departures": {"count": len(deps), "frames": deps, "time_s": [sec_of(f) for f in deps],
+                           "duplicates_merged": len(dups)},
+            "arrivals": {"count": len(self.e_arrive), "frames": self.e_arrive, "time_s": [sec_of(f) for f in self.e_arrive]},
+            "abandonments": {"count": len(self.e_abandon), "frames": self.e_abandon,
+                             "time_s": [sec_of(f) for f in self.e_abandon], "active": feature_on},
+            # început / sfârșit = mediana cifrei afișate în secundele 2–5 și în ultimele 2 s (la pornire
+            # încă nu e nimeni confirmat, deci primul cadru nu spune nimic)
+            "people_in_queue": {"first": int(np.median([self.shown[f] for f in warm if f <= frame_of(5)])),
+                                "last": int(np.median([self.shown[f] for f in warm if f >= max(warm) - 48])),
+                                "max": int(shown.max()),
+                                "median": float(np.median(shown)), "yolo_median": float(np.median(yolo)),
+                                "yolo_max": int(yolo.max())},
+            "last_event": last,
+        }
+        diff = {
+            "departures": {"matched": len(p_ok), "missed_frames": p_miss, "extra_frames": p_extra,
+                           "delay_frames": [f - t for t, f in p_ok]},
+            "arrivals": {"matched": len(a_ok), "missed_frames": a_miss, "extra_frames": a_extra},
+            "abandonments": {"truth": len(self.t_quit), "engine": len(self.e_abandon)},
+            "people_in_queue": {"mean_abs_error_shown": round(float(np.mean(np.abs(shown - truth_n))), 2),
+                                "mean_abs_error_yolo": round(float(np.mean(np.abs(yolo - truth_n))), 2)},
+        }
+        outputs = [{"label": "oameni la coadă (maxim)", "value": int(shown.max())},
+                   {"label": "plecări numărate", "value": len(deps)},
+                   {"label": "timp estimat", "value": last.get("est_wait_min"), "unit": "min"}]
+        accuracy = [{"label": "plecări", "engine": len(p_ok), "truth": len(self.t_served)},
+                    {"label": "plecări numărate în plus", "value": len(p_extra)},
+                    {"label": "sosiri", "engine": len(a_ok), "truth": len(self.t_arrive)},
+                    {"label": "oameni la coadă (maxim)", "engine": int(shown.max()), "truth": max(self.count.values())}]
+        features = []
+        if feature_on:
+            features.append({"id": "abandon", "label": "Renunțare la coadă", "active": True, "passed": ab_ok,
+                             "target": f"{len(self.t_quit)} din {len(self.t_quit)}" if self.t_quit else "0 alarme",
+                             "result": f"{len(self.e_abandon)} găsite, {len(self.t_quit)} în adevăr"})
+            accuracy.append({"label": "renunțări", "engine": len(self.e_abandon), "truth": len(self.t_quit)})
+            if self.t_quit:
+                outputs.insert(2, {"label": "renunțări", "value": len(self.e_abandon)})
+        series = [[sec_of(f), self.count[f], self.shown[f], self.yolo[f]] for f in frames[::6]]
+        return {"truth": truth, "engine": engine, "diff": diff, "outputs": outputs, "accuracy": accuracy,
+                "features": features,
+                "series": {"label": "oameni la coadă", "columns": ["time_s", "truth", "engine", "yolo"], "points": series}}
+
+
+class QueueFew(Toilets):
+    id, case, camera_id = "toilets_queue_few", 1, "cam_queue_few"
+    title = "Toalete, coadă scurtă"
+    summary = ("Câțiva oameni se așază la coadă și intră pe rând la toalete. VISUALIZE numără câți așteaptă, "
+               "câți pleacă peste linia de servire și estimează timpul de așteptare.")
+
+
+class QueueMany(Toilets):
+    id, case, camera_id = "toilets_queue_many", 2, "cam_queue_many"
+    title = "Toalete, coadă lungă"
+    count_col = "waiting_in_queue"
+    summary = ("O coadă deasă, în care oamenii se acoperă unii pe alții; unul renunță și pleacă. VISUALIZE "
+               "completează ce nu vede camera din lungimea cozii și numără plecările.")
+    note = ("În coada deasă YOLO vede cam jumătate din oameni; cifra afișată vine din lungimea cozii. "
+            "A treia plecare e ratată: omul dispare în cabină fără să treacă linia.")
+
+
+class Booth(Case):
+    id, case, camera_id = "booth_busy", 3, "cam_booth"
+    title = "Standul unui sponsor"
+    summary = ("Oameni trec prin fața standului, unii se opresc, câțiva intră. VISUALIZE scoate pâlnia "
+               "trecători → opriri → intrări și timpul mediu petrecut la stand.")
+    note = ("Când se opresc în grup în fața standului, oamenii se acoperă și YOLO vede 2–5 din 7: "
+            "de aceea opririle ies mai puține decât în realitate.")
+
+    def load_truth(self):
+        ev = self.events()
+        self.stops = {e["id"]: frame_of(e["measured_event_time_s"]) for e in ev if e["event"].startswith("stop")}
+        self.enters = {e["id"]: frame_of(e["measured_event_time_s"]) for e in ev if e["event"].startswith("enter")}
+        self.strip = json.load(open(self.dir / "strip_counts.json"))
+        # trecătorii din adevăr, cu cadrul în care intră prima dată în fâșia măsurată
+        first = {}
+        for fr in self.gt_frames():
+            for p in fr["people"]:
+                if p.get("in_measured_strip") and p["id"] not in first:
+                    first[p["id"]] = fr["frame"]
+        self.t_pass = sorted(first.values())
+        self._last = {"passersby": 0, "stopped": 0, "entered": 0}
+        self.dirs: dict[int, list] = {}
+
+    def on_frame(self, frame, t, ft, proc):
+        m = self.module(proc, "booth")
+        tot = m.totals
+        for key, text in (("stopped", "OPRIRE LA STAND"), ("entered", "INTRARE IN STAND")):
+            if tot[key] > self._last[key]:
+                self.banner(frame, text, MINT)
+        self._last = {k: tot[k] for k in self._last}
+        self._front = tot["stopped"] - tot["direct_entries"]
+        for per in ft.people:   # sensul fiecărui trecător: prima și ultima poziție în culoar
+            if "corridor" in per.zones:
+                d = self.dirs.setdefault(per.id, [per.foot[0], per.foot[0]])
+                d[1] = per.foot[0]
+
+    def hud(self, frame):
+        upto = lambda xs: sum(1 for f in xs if f <= frame)   # noqa: E731
+        # oprirea / intrarea din adevăr se numără după pragul engine-ului (4 s oprit, 2 s înăuntru)
+        return [f"ADEVAR  trecatori {upto(self.t_pass):2d} | opriri {upto([f + 96 for f in self.stops.values()])} | "
+                f"intrari {upto([f + 48 for f in self.enters.values()])}",
+                f"ENGINE  trecatori {self._last['passersby']:2d} | opriri {self._front} | intrari {self._last['entered']}"]
+
+    def evaluate(self, r):
+        d = [e for e in r["events"] if e["module"] == "booth"][-1]["data"]
+        east = sum(1 for a, b in self.dirs.values() if b - a > 40)
+        west = sum(1 for a, b in self.dirs.values() if a - b > 40)
+        dwell = {}
+        for fr in self.gt_frames():
+            for p in fr["people"]:
+                if p["id"] in {**self.stops, **self.enters} and (p.get("in_stop_zone") or p.get("in_customer_area")):
+                    dwell[p["id"]] = dwell.get(p["id"], 0) + 1 / SCENE_FPS
+        truth = {"passersby": self.strip["distinct_people_in_measured_strip_0_20s"],
+                 "passersby_left_to_right": self.strip["moving_east_left_to_right"],
+                 "passersby_right_to_left": self.strip["moving_west_right_to_left"],
+                 "stops_in_front": len(self.stops), "entries": len(self.enters),
+                 "funnel_stopped": len(self.stops) + len(self.enters),
+                 "avg_dwell_s": round(float(np.mean(list(dwell.values()))), 1),
+                 "stop_ids": sorted(self.stops), "entry_ids": sorted(self.enters)}
+        engine = {"passersby": d["passersby"], "passersby_left_to_right": east, "passersby_right_to_left": west,
+                  "stops_in_front": d["stopped_front_only"], "entries": d["entered"], "funnel_stopped": d["stopped"],
+                  "avg_dwell_s": d["avg_dwell_s"], "stop_rate": d["stop_rate"], "enter_rate": d["enter_rate"]}
+        diff = {k: engine[k] - truth[k] for k in ("passersby", "passersby_left_to_right", "passersby_right_to_left",
+                                                  "stops_in_front", "entries", "funnel_stopped")}
+        diff["avg_dwell_s"] = round(engine["avg_dwell_s"] - truth["avg_dwell_s"], 1) if engine["avg_dwell_s"] else None
+        outputs = [{"label": "trec", "value": d["passersby"]}, {"label": "se opresc", "value": d["stopped"]},
+                   {"label": "intră", "value": d["entered"]},
+                   {"label": "timp mediu la stand", "value": d["avg_dwell_s"], "unit": "s"}]
+        accuracy = [{"label": "trecători", "engine": d["passersby"], "truth": truth["passersby"]},
+                    {"label": "opriri în fața standului", "engine": d["stopped_front_only"], "truth": len(self.stops)},
+                    {"label": "intrări", "engine": d["entered"], "truth": len(self.enters)},
+                    {"label": "timp mediu (s)", "engine": d["avg_dwell_s"], "truth": truth["avg_dwell_s"]}]
+        return {"truth": truth, "engine": engine, "diff": diff, "outputs": outputs, "accuracy": accuracy, "features": []}
+
+
+class Restricted(Case):
+    id, case, camera_id = "restricted_backstage", 4, "cam_restricted"
+    title = "Zonă interzisă, backstage"
+    summary = ("Câțiva oameni trec de bandă și intră în zona interzisă; alții doar merg pe lângă ea sau se "
+               "opresc chiar la margine. VISUALIZE dă alertă doar pentru cei care au intrat cu adevărat.")
+
+    def load_truth(self):
+        gt = json.load(open(self.dir / "intrusions.json"))
+        self.gt = gt
+        self.t_in = {e["id"]: frame_of(e["time_s"]) for e in gt["entries"]}
+        self.t_out = {e["id"]: frame_of(e["time_s"]) for e in gt["exits"]}
+        rows = list(csv.DictReader(open(self.dir / "forbidden_count_per_frame.csv")))
+        col = next(c for c in rows[0] if c not in ("frame", "time_s"))
+        self.count = {int(r["frame"]): int(r[col]) for r in rows}
+        self.alerts: list[dict] = []
+        self.in_zone: dict[int, int] = {}
+        self._entries = 0
+        self.seen_ids: dict[int, dict] = {}
+
+    def on_frame(self, frame, t, ft, proc):
+        m = self.module(proc, "safety")
+        if m.last_status == ft.t or not self.in_zone:   # cifra trimisă de modul (la 0,5 s), nu fiecare cadru
+            self._now = sum(1 for per in ft.people if "R1" in per.zones)
+        self.in_zone[frame] = self._now
+        by_id = {per.id: per for per in ft.people}
+        for (zid, pid), st in m.inside.items():
+            if st["alerted"] and pid not in self.seen_ids and pid in by_id:
+                who = self.who(frame, by_id[pid].box)
+                self.seen_ids[pid] = {"frame": frame, "track_id": pid, "who": who,
+                                      "entered_frame": frame_of(st["first"])}
+                self.banner(frame, "ALERTA: INTRARE IN ZONA INTERZISA", CORAL, 48)
+        self._entries = m.entries_total
+
+    def hud(self, frame):
+        upto = sum(1 for f in self.t_in.values() if f <= frame)
+        return [f"ADEVAR  intrari {upto} | in zona acum {self.count.get(frame, 0)}",
+                f"ENGINE  alerte  {self._entries} | in zona acum {self.in_zone.get(frame, 0)}"]
+
+    def evaluate(self, r):
+        alerts = [e for e in r["events"] if e["module"] == "safety" and e["type"] == "alert"]
+        entries = [e for e in alerts if e["data"]["event"] == "entry"]
+        exits = [e for e in alerts if e["data"]["event"] == "exit"]
+        found = sorted(self.seen_ids.values(), key=lambda a: a["frame"])
+        left = dict(self.t_in)
+        caught, false = [], []
+        for a in found:
+            if a["who"] in left:
+                caught.append({"id": a["who"], "truth_frame": left.pop(a["who"]), "alert_frame": a["frame"],
+                               "delay_s": round((a["frame"] - self.t_in[a["who"]]) / SCENE_FPS, 2)})
+            else:
+                false.append(a)
+        never = self.gt["never_inside"]
+        truth = {"entries": len(self.t_in), "intruders": sorted(self.t_in),
+                 "entry_frames": self.t_in, "exit_frames": self.t_out,
+                 "max_in_zone": max(self.count.values()),
+                 "never_inside": {k: v["closest_foot_to_polygon_m"] for k, v in never.items() if k in ("K2", "K3")}}
+        engine = {"alerts": len(entries), "alert_frames": [e["frame"] for e in entries],
+                  "alerted_people": [a["who"] for a in found], "exits": len(exits),
+                  "max_in_zone": max(self.in_zone.values()),
+                  "threshold_s": entries[0]["data"]["threshold_s"] if entries else None,
+                  "snapshots": sum(1 for e in entries if e["data"].get("snapshot"))}
+        diff = {"caught": caught, "missed": sorted(left), "false_alerts": len(false),
+                "false_alert_people": [a["who"] for a in false],
+                "max_in_zone": engine["max_in_zone"] - truth["max_in_zone"]}
+        outputs = [{"label": "alerte de intrare", "value": len(entries)},
+                   {"label": "oameni în zonă (maxim)", "value": engine["max_in_zone"]},
+                   {"label": "alerta vine după", "value": max((c["delay_s"] for c in caught), default=None), "unit": "s"}]
+        accuracy = [{"label": "intrări prinse", "engine": len(caught), "truth": len(self.t_in)},
+                    {"label": "alarme false", "value": len(false)},
+                    {"label": "oameni în zonă (maxim)", "engine": engine["max_in_zone"], "truth": truth["max_in_zone"]},
+                    {"label": "ieșiri", "engine": len(exits), "truth": len(self.t_out)}]
+        for a in entries:   # capturile nu intră în JSON
+            a["data"].pop("snapshot", None)
+        return {"truth": truth, "engine": engine, "diff": diff, "outputs": outputs, "accuracy": accuracy,
+                "features": [], "passed": len(caught) == len(self.t_in) and not false}
+
+
+CASES: list[type[Case]] = [QueueFew, QueueMany, Booth, Restricted]
+
+
+def run_case(cls: type[Case], video: bool = True) -> dict | None:
+    cams = load_cameras()
+    if cls.camera_id not in cams:
+        print(f"{cls.id}: camera {cls.camera_id} nu e în cameras.json")
+        return None
+    cfg = {**cams[cls.camera_id], **(cls.cfg_over or {})}
+    src = resolve_source(cfg["source"])
+    if not Path(src).exists():
+        print(f"{cls.id}: lipsește clipul {cfg['source']}")
+        return None
+    case = cls()
+    clip = probe(src)
+    fps = float(cfg.get("fps") or clip["fps_file"])
+    step = max(1, round(fps / cfg["proc_fps"]))
+    VIDEOS.mkdir(parents=True, exist_ok=True)
+    path = VIDEOS / f"{case.id}.mp4"
+    crf = 27
+    while True:
+        case = cls()
+        vid = Video(path, fps / step, crf=crf) if video else None
+
+        def on_frame(frame, t, ft, out, proc, case=case, vid=vid):
+            case.on_frame(frame, t, ft, proc)
+            if vid is not None:
+                draw_hud(out, case.hud(frame), [(text, col) for until, text, col in case.banners if until >= frame])
+                vid.write(out)
+
+        case.before_run()
+        t0 = time.time()
+        try:
+            r = run_clip.run(cls.camera_id, on_frame=on_frame, cfg_over=cls.cfg_over)
+        finally:
+            case.after_run()
+        info = vid.close() if vid else None
+        if info is None or info["mb"] <= MAX_MB or crf >= 40:
+            break
+        crf += 3
+    res = case.evaluate(r)
+    prev_path = EVALS / f"{case.id}.json"
+    if info is None and path.exists() and prev_path.exists():   # --no-video: video-ul de la rularea dinainte rămâne
+        info = json.loads(prev_path.read_text()).get("video_info")
+    out = {
+        "id": case.id, "case": case.case, "camera_id": case.camera_id, "title": case.title,
+        "passed": res.pop("passed", True), "summary": case.summary,
+        "outputs": res.pop("outputs"), "accuracy": res.pop("accuracy"), "features": res.pop("features"),
+        "note": getattr(case, "note", None),
+        "video": f"/cazuri/{case.id}.mp4" if info else None, "video_info": info,
+        "clip": {"file": str(cfg["source"]), **clip, "fps_scene": fps,
+                 "duration_scene_s": round(clip["frames"] / fps, 2),
+                 "processed_frames": r["frames"], "processed_every": step},
+        **res,
+        "generated_at": int(time.time()),
+    }
+    EVALS.mkdir(parents=True, exist_ok=True)
+    (EVALS / f"{case.id}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n")
+    acc = "; ".join(f"{a['label']} {a['engine']} din {a['truth']}" if "truth" in a else f"{a['label']} {a['value']}"
+                    for a in out["accuracy"])
+    print(f"{case.id}: {r['frames']} cadre în {time.time() - t0:.0f} s | {acc}"
+          + (f" | video {info['mb']} MB" if info else ""))
+    return out
+
+
+def write_index():
+    """index.json din fișierele <scenariu>.json care există, în ordinea cazurilor."""
+    cases = []
+    for path in EVALS.glob("*.json"):
+        if path.name == "index.json":
+            continue
+        d = json.loads(path.read_text())
+        cases.append({"id": d["id"], "file": path.name, "case": d["case"], "camera_id": d["camera_id"],
+                      "passed": d["passed"], "title": d["title"], "video": d["video"],
+                      "features": d.get("features", [])})
+    cases.sort(key=lambda c: (c["case"], c["id"]))
+    (EVALS / "index.json").write_text(json.dumps({"generated_at": int(time.time()), "cases": cases},
+                                                 ensure_ascii=False, indent=1) + "\n")
+    return cases
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("scenarios", nargs="*", help="implicit: toate")
+    ap.add_argument("--no-video", action="store_true")
+    a = ap.parse_args()
+    by_id = {c.id: c for c in CASES}
+    for sid in a.scenarios or list(by_id):
+        if sid not in by_id:
+            print(f"{sid}: scenariu necunoscut ({', '.join(by_id)})")
+            continue
+        run_case(by_id[sid], video=not a.no_video)
+    cases = write_index()
+    print(f"index: {EVALS / 'index.json'} ({len(cases)} scenarii)")
+
+
+if __name__ == "__main__":
+    main()

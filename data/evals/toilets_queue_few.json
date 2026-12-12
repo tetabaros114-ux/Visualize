@@ -1,0 +1,452 @@
+{
+ "id": "toilets_queue_few",
+ "case": 1,
+ "camera_id": "cam_queue_few",
+ "title": "Toalete, coadă scurtă",
+ "passed": true,
+ "summary": "Câțiva oameni se așază la coadă și intră pe rând la toalete. VISUALIZE numără câți așteaptă, câți pleacă peste linia de servire și estimează timpul de așteptare.",
+ "outputs": [
+  {
+   "label": "oameni la coadă (maxim)",
+   "value": 3
+  },
+  {
+   "label": "plecări numărate",
+   "value": 4
+  },
+  {
+   "label": "timp estimat",
+   "value": 0.8,
+   "unit": "min"
+  }
+ ],
+ "accuracy": [
+  {
+   "label": "plecări",
+   "engine": 4,
+   "truth": 4
+  },
+  {
+   "label": "plecări numărate în plus",
+   "value": 0
+  },
+  {
+   "label": "sosiri",
+   "engine": 5,
+   "truth": 5
+  },
+  {
+   "label": "oameni la coadă (maxim)",
+   "engine": 3,
+   "truth": 3
+  }
+ ],
+ "features": [],
+ "note": null,
+ "video": "/cazuri/toilets_queue_few.mp4",
+ "video_info": {
+  "mb": 2.79,
+  "fps": 12.0,
+  "frames": 240,
+  "width": 1280,
+  "height": 720,
+  "duration_s": 20.0
+ },
+ "clip": {
+  "file": "data/sintetic/toilets_queue_few/toilets_queue_few.mp4",
+  "width": 1920,
+  "height": 1080,
+  "fps_file": 30.0,
+  "frames": 480,
+  "duration_file_s": 16.0,
+  "fps_scene": 24.0,
+  "duration_scene_s": 20.0,
+  "processed_frames": 240,
+  "processed_every": 2
+ },
+ "truth": {
+  "service_line_crossings": {
+   "count": 4,
+   "frames": [
+    193,
+    265,
+    337,
+    409
+   ],
+   "time_s": [
+    8.0,
+    11.0,
+    14.0,
+    17.0
+   ]
+  },
+  "arrivals": {
+   "count": 5,
+   "frames": [
+    25,
+    42,
+    59,
+    217,
+    289
+   ],
+   "time_s": [
+    1.0,
+    1.71,
+    2.42,
+    9.0,
+    12.0
+   ]
+  },
+  "abandonments": {
+   "count": 0,
+   "frames": [],
+   "time_s": []
+  },
+  "people_in_queue": {
+   "first": 0,
+   "last": 1,
+   "max": 3,
+   "min": 0,
+   "median": 3.0
+  }
+ },
+ "engine": {
+  "departures": {
+   "count": 4,
+   "frames": [
+    205,
+    277,
+    343,
+    417
+   ],
+   "time_s": [
+    8.5,
+    11.5,
+    14.25,
+    17.33
+   ],
+   "duplicates_merged": 0
+  },
+  "arrivals": {
+   "count": 5,
+   "frames": [
+    29,
+    47,
+    63,
+    227,
+    297
+   ],
+   "time_s": [
+    1.17,
+    1.92,
+    2.58,
+    9.42,
+    12.33
+   ]
+  },
+  "abandonments": {
+   "count": 0,
+   "frames": [],
+   "time_s": [],
+   "active": false
+  },
+  "people_in_queue": {
+   "first": 2,
+   "last": 1,
+   "max": 3,
+   "median": 2.0,
+   "yolo_median": 2.0,
+   "yolo_max": 3
+  },
+  "last_event": {
+   "people": 1,
+   "at_least": false,
+   "people_yolo": 1,
+   "people_memory": null,
+   "people_by_length": 1,
+   "served_total": 4,
+   "duplicates_merged": 0,
+   "served_per_min": 3.44,
+   "rate_source": "blend",
+   "est_wait_min": 0.8
+  }
+ },
+ "diff": {
+  "departures": {
+   "matched": 4,
+   "missed_frames": [],
+   "extra_frames": [],
+   "delay_frames": [
+    12,
+    12,
+    6,
+    8
+   ]
+  },
+  "arrivals": {
+   "matched": 5,
+   "missed_frames": [],
+   "extra_frames": []
+  },
+  "abandonments": {
+   "truth": 0,
+   "engine": 0
+  },
+  "people_in_queue": {
+   "mean_abs_error_shown": 0.5,
+   "mean_abs_error_yolo": 0.07
+  }
+ },
+ "series": {
+  "label": "oameni la coadă",
+  "columns": [
+   "time_s",
+   "truth",
+   "engine",
+   "yolo"
+  ],
+  "points": [
+   [
+    0.0,
+    0,
+    0,
+    0
+   ],
+   [
+    0.5,
+    0,
+    0,
+    0
+   ],
+   [
+    1.0,
+    0,
+    0,
+    0
+   ],
+   [
+    1.5,
+    1,
+    0,
+    1
+   ],
+   [
+    2.0,
+    2,
+    1,
+    2
+   ],
+   [
+    2.5,
+    3,
+    1,
+    2
+   ],
+   [
+    3.0,
+    3,
+    1,
+    3
+   ],
+   [
+    3.5,
+    3,
+    2,
+    3
+   ],
+   [
+    4.0,
+    3,
+    2,
+    3
+   ],
+   [
+    4.5,
+    3,
+    2,
+    3
+   ],
+   [
+    5.0,
+    3,
+    2,
+    3
+   ],
+   [
+    5.5,
+    3,
+    3,
+    3
+   ],
+   [
+    6.0,
+    3,
+    3,
+    3
+   ],
+   [
+    6.5,
+    3,
+    3,
+    3
+   ],
+   [
+    7.0,
+    3,
+    3,
+    3
+   ],
+   [
+    7.5,
+    3,
+    3,
+    3
+   ],
+   [
+    8.0,
+    3,
+    3,
+    3
+   ],
+   [
+    8.5,
+    2,
+    3,
+    2
+   ],
+   [
+    9.0,
+    3,
+    3,
+    2
+   ],
+   [
+    9.5,
+    3,
+    3,
+    3
+   ],
+   [
+    10.0,
+    3,
+    3,
+    3
+   ],
+   [
+    10.5,
+    3,
+    3,
+    3
+   ],
+   [
+    11.0,
+    2,
+    3,
+    2
+   ],
+   [
+    11.5,
+    2,
+    3,
+    2
+   ],
+   [
+    12.0,
+    2,
+    2,
+    2
+   ],
+   [
+    12.5,
+    3,
+    3,
+    3
+   ],
+   [
+    13.0,
+    3,
+    3,
+    3
+   ],
+   [
+    13.5,
+    3,
+    3,
+    3
+   ],
+   [
+    14.0,
+    3,
+    3,
+    2
+   ],
+   [
+    14.5,
+    2,
+    2,
+    2
+   ],
+   [
+    15.0,
+    2,
+    2,
+    2
+   ],
+   [
+    15.5,
+    2,
+    2,
+    2
+   ],
+   [
+    16.0,
+    2,
+    2,
+    2
+   ],
+   [
+    16.5,
+    2,
+    2,
+    2
+   ],
+   [
+    17.0,
+    2,
+    2,
+    1
+   ],
+   [
+    17.5,
+    1,
+    2,
+    1
+   ],
+   [
+    18.0,
+    1,
+    2,
+    1
+   ],
+   [
+    18.5,
+    1,
+    2,
+    1
+   ],
+   [
+    19.0,
+    1,
+    1,
+    1
+   ],
+   [
+    19.5,
+    1,
+    1,
+    1
+   ]
+  ]
+ },
+ "generated_at": 1797115041
+}

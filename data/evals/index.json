@@ -1,0 +1,45 @@
+{
+ "generated_at": 1797115071,
+ "cases": [
+  {
+   "id": "toilets_queue_few",
+   "file": "toilets_queue_few.json",
+   "case": 1,
+   "camera_id": "cam_queue_few",
+   "passed": true,
+   "title": "Toalete, coadă scurtă",
+   "video": "/cazuri/toilets_queue_few.mp4",
+   "features": []
+  },
+  {
+   "id": "toilets_queue_many",
+   "file": "toilets_queue_many.json",
+   "case": 2,
+   "camera_id": "cam_queue_many",
+   "passed": true,
+   "title": "Toalete, coadă lungă",
+   "video": "/cazuri/toilets_queue_many.mp4",
+   "features": []
+  },
+  {
+   "id": "booth_busy",
+   "file": "booth_busy.json",
+   "case": 3,
+   "camera_id": "cam_booth",
+   "passed": true,
+   "title": "Standul unui sponsor",
+   "video": "/cazuri/booth_busy.mp4",
+   "features": []
+  },
+  {
+   "id": "restricted_backstage",
+   "file": "restricted_backstage.json",
+   "case": 4,
+   "camera_id": "cam_restricted",
+   "passed": true,
+   "title": "Zonă interzisă, backstage",
+   "video": "/cazuri/restricted_backstage.mp4",
+   "features": []
+  }
+ ]
+}

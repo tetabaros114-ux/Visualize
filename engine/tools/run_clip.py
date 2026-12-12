@@ -16,9 +16,12 @@ from ..pipeline import Processor
 
 
 def run(camera_id: str, seconds: float | None = None, video: str | None = None, proc_fps: float | None = None,
-        start: float | None = None, end: float | None = None):
-    """start / end (secunde în clip) suprascriu start_s / end_s din cameras.json."""
-    cfg = dict(load_cameras()[camera_id])
+        start: float | None = None, end: float | None = None, on_frame=None, cfg_over: dict | None = None):
+    """start / end (secunde în clip) suprascriu start_s / end_s din cameras.json.
+    `on_frame(frame, t, ft, out, proc)` (opțional, pentru engine/tools/eval_all.py): chemată după fiecare
+    cadru procesat, cu numărul cadrului din fișier (de la 1), cadrul adnotat și Processor-ul; cu ea,
+    cadrele se și desenează. `cfg_over` suprascrie setări ale camerei doar pentru rularea asta."""
+    cfg = {**load_cameras()[camera_id], **(cfg_over or {})}
     if start is not None:
         cfg["start_s"] = start
     if end is not None:
@@ -27,7 +30,7 @@ def run(camera_id: str, seconds: float | None = None, video: str | None = None, 
 
     def emit(type_, module, zone_id, data):
         ev = {"type": type_, "module": module, "camera_id": camera_id, "zone_id": zone_id,
-              "t": round(cur_t, 2), "data": data}
+              "t": round(cur_t, 2), "frame": i, "data": data}
         events.append(ev)
         return ev
 
@@ -51,8 +54,10 @@ def run(camera_id: str, seconds: float | None = None, video: str | None = None, 
             break
         if (i - 1) % step:
             continue
-        _ft, out = proc.process(img, cur_t, time.time(), 0, render=video is not None)
+        _ft, out = proc.process(img, cur_t, time.time(), 0, render=video is not None or on_frame is not None)
         n += 1
+        if on_frame is not None:
+            on_frame(i, cur_t, _ft, out, proc)
         if video:
             if writer is None:
                 h, w = out.shape[:2]
