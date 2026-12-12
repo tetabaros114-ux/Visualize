@@ -1,0 +1,103 @@
+{
+  "camera_id": "cam_restricted",
+  "frame_size": [
+    1920,
+    1080
+  ],
+  "module": "safety",
+  "source_zones": "data/sintetic/restricted_backstage/zones.json",
+  "calibration": {
+    "name": "cam_backstage",
+    "location_m": [
+      33.95,
+      67.95,
+      4.0
+    ],
+    "height_m": 4.0,
+    "tilt_down_deg": 30.0,
+    "focal_mm_fullframe": 24.0,
+    "heading_deg": 139.0,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "fps": 24,
+    "horizontal_distance_to_boundary_centre_m": 7.0,
+    "angle_from_boundary_normal_deg": 45.0
+  },
+  "zones": [
+    {
+      "id": "R1",
+      "type": "restricted",
+      "polygon": [
+        [
+          847.3,
+          433.0
+        ],
+        [
+          1301.9,
+          678.1
+        ],
+        [
+          1576.1,
+          501.1
+        ],
+        [
+          1126.7,
+          335.6
+        ]
+      ],
+      "world_xy_m": [
+        [
+          27.0,
+          72.9
+        ],
+        [
+          31.0,
+          72.9
+        ],
+        [
+          31.0,
+          75.9
+        ],
+        [
+          27.0,
+          75.9
+        ]
+      ],
+      "area_m2": 12.0
+    }
+  ],
+  "lines": [
+    {
+      "id": "R1_boundary",
+      "type": "boundary",
+      "zone": "R1",
+      "points": [
+        [
+          847.3,
+          433.0
+        ],
+        [
+          1301.9,
+          678.1
+        ]
+      ],
+      "world_xy_m": [
+        [
+          27.0,
+          72.9
+        ],
+        [
+          31.0,
+          72.9
+        ]
+      ],
+      "in_direction": "up",
+      "note": "public_side: y < 72.9 (towards the camera / public route)"
+    }
+  ],
+  "params": {
+    "restricted_seconds": 1
+  }
+}

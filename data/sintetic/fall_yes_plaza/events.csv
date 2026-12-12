@@ -1,0 +1,4 @@
+id,scripted_on_ground_s,measured_on_ground_s,scripted_gets_up_s,measured_starts_getting_up_s,lying_duration_s,standing_again_s,max_body_angle_in_image_from_left_right_deg
+K3,2.5,2.5,14.5,14.5,12.0,16.458,14.6
+K2,4.0,4.0,16.0,16.0,12.0,17.417,17.1
+K5,5.5,5.5,17.5,17.5,12.0,18.417,10.1

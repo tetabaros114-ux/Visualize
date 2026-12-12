@@ -1,0 +1,13 @@
+time_s,id,event,scripted_time_s,measured_time_s
+5.0,E1,"cabin A door opens, E1 comes out and leaves right (cabin free)",5.0,5.0
+6.0,Q01,"first in queue crosses the service line, goes into cabin A",6.0,6.0
+10.0,A1,arrives from the lower-left and joins the back of the queue (enters the lane),10.0,10.0
+10.542,Q01,"Q01 is inside cabin A, door closing",,10.542
+11.0,E2,"cabin B door opens, E2 comes out and leaves right (cabin free)",11.0,11.0
+12.0,Q02,"first in queue crosses the service line, goes into cabin B",12.0,12.0
+13.958,QUIT,man with the yellow cap gives up: walking back towards the lane entrance (0.15 m back from his spot),14.0,13.958
+15.583,Q02,"Q02 is inside cabin B, door closing",,15.583
+17.0,E3,"cabin C door opens, E3 comes out and leaves right (cabin free)",17.0,17.0
+17.166666666666668,QUIT,leaves the guide through its entrance (not served),,17.166666666666668
+18.0,K4,"first in queue crosses the service line, goes into cabin C",18.0,18.0
+18.25,A2,arrives from the lower-left and joins the back of the queue (enters the lane),18.0,18.25

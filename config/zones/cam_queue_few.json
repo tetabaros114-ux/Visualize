@@ -1,0 +1,125 @@
+{
+  "camera_id": "cam_queue_few",
+  "frame_size": [
+    1920,
+    1080
+  ],
+  "module": "toilets",
+  "source_zones": "data/sintetic/toilets_queue_few/zones.json",
+  "calibration": {
+    "location_m": [
+      -7.422,
+      12.831,
+      5.0
+    ],
+    "height_m": 5.0,
+    "tilt_down_deg": 30.0,
+    "focal_mm_fullframe": 24.0,
+    "heading_deg": 157.0,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "fps": 24,
+    "horizontal_distance_to_lane_centre_m": 9.17
+  },
+  "zones": [
+    {
+      "id": "Q1",
+      "type": "queue",
+      "polygon": [
+        [
+          1103.4,
+          795.4
+        ],
+        [
+          1499.1,
+          406.3
+        ],
+        [
+          1378.1,
+          376.2
+        ],
+        [
+          942.1,
+          716.6
+        ]
+      ],
+      "world_xy_m": [
+        [
+          -12.338425636291504,
+          15.82196044921875
+        ],
+        [
+          -15.732093811035156,
+          21.944299697875977
+        ],
+        [
+          -16.78163719177246,
+          21.36252784729004
+        ],
+        [
+          -13.387969970703125,
+          15.240188598632812
+        ]
+      ],
+      "area_m2": 8.4
+    }
+  ],
+  "lines": [
+    {
+      "id": "Q1_served",
+      "type": "service_line",
+      "zone": "Q1",
+      "points": [
+        [
+          1499.1,
+          406.3
+        ],
+        [
+          1378.1,
+          376.2
+        ]
+      ],
+      "world_xy_m": [
+        [
+          -15.732093811035156,
+          21.944299697875977
+        ],
+        [
+          -16.78163719177246,
+          21.36252784729004
+        ]
+      ],
+      "in_direction": "up",
+      "note": "crossing it from the waiting side towards the cabins = going to a toilet"
+    },
+    {
+      "id": "Q1_entry",
+      "type": "entry",
+      "zone": "Q1",
+      "points": [
+        [
+          1103.4,
+          795.4
+        ],
+        [
+          942.1,
+          716.6
+        ]
+      ],
+      "world_xy_m": [
+        [
+          -12.338425636291504,
+          15.82196044921875
+        ],
+        [
+          -13.387969970703125,
+          15.240188598632812
+        ]
+      ],
+      "in_direction": "up"
+    }
+  ],
+  "params": {}
+}

@@ -1,0 +1,121 @@
+{
+ "camera": {
+  "name": "cam_backstage",
+  "location_m": [
+   33.95,
+   67.95,
+   4.0
+  ],
+  "height_m": 4.0,
+  "tilt_down_deg": 30.0,
+  "focal_mm_fullframe": 24.0,
+  "heading_deg": 139.0,
+  "resolution": [
+   1920,
+   1080
+  ],
+  "fps": 24,
+  "horizontal_distance_to_boundary_centre_m": 7.0,
+  "angle_from_boundary_normal_deg": 45.0
+ },
+ "forbidden_area": {
+  "size_m": [
+   4.0,
+   3.0
+  ],
+  "area_m2": 12.0,
+  "world_xy_m": [
+   [
+    27.0,
+    72.9
+   ],
+   [
+    31.0,
+    72.9
+   ],
+   [
+    31.0,
+    75.9
+   ],
+   [
+    27.0,
+    75.9
+   ]
+  ],
+  "image_px": [
+   [
+    847.3,
+    433.0
+   ],
+   [
+    1301.9,
+    678.1
+   ],
+   [
+    1576.1,
+    501.1
+   ],
+   [
+    1126.7,
+    335.6
+   ]
+  ],
+  "anchors": "x 27.0-31.0 centred on the right side LED screen (x = 29) of the main stage, 3-5 m right of the right truss tower (x = 24); y edges on paving row joints (72.9 / 75.9 m, rows every 0.3 m)"
+ },
+ "public_boundary": {
+  "world_xy_m": [
+   [
+    27.0,
+    72.9
+   ],
+   [
+    31.0,
+    72.9
+   ]
+  ],
+  "image_px": [
+   [
+    847.3,
+    433.0
+   ],
+   [
+    1301.9,
+    678.1
+   ]
+  ],
+  "public_side": "y < 72.9 (towards the camera / public route)"
+ },
+ "public_route": {
+  "centreline_world_xy_m": [
+   [
+    27.3,
+    52.0
+   ],
+   [
+    27.4,
+    66.5
+   ],
+   [
+    28.0,
+    70.2
+   ],
+   [
+    29.6,
+    71.3
+   ],
+   [
+    33.0,
+    71.55
+   ],
+   [
+    38.0,
+    71.6
+   ],
+   [
+    49.0,
+    71.9
+   ]
+  ],
+  "half_width_m": 0.75
+ }
+}

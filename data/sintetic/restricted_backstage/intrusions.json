@@ -1,0 +1,93 @@
+{
+ "inward_entries_per_person": {
+  "K1": 1,
+  "K4": 1,
+  "K5": 1,
+  "K6": 1
+ },
+ "total_inward_entries": 4,
+ "intruders": [
+  "K1",
+  "K4",
+  "K5",
+  "K6"
+ ],
+ "entries": [
+  {
+   "time_s": 2.0,
+   "id": "K1",
+   "edge": "public_boundary",
+   "x_m": 28.471
+  },
+  {
+   "time_s": 5.999,
+   "id": "K4",
+   "edge": "public_boundary",
+   "x_m": 30.295
+  },
+  {
+   "time_s": 6.5,
+   "id": "K5",
+   "edge": "public_boundary",
+   "x_m": 30.755
+  },
+  {
+   "time_s": 15.0,
+   "id": "K6",
+   "edge": "public_boundary",
+   "x_m": 30.282
+  }
+ ],
+ "exits": [
+  {
+   "time_s": 10.6,
+   "id": "K1",
+   "edge": "public_boundary"
+  },
+  {
+   "time_s": 17.5,
+   "id": "K4",
+   "edge": "public_boundary"
+  },
+  {
+   "time_s": 17.322,
+   "id": "K5",
+   "edge": "public_boundary"
+  },
+  {
+   "time_s": 17.521,
+   "id": "K6",
+   "edge": "public_boundary"
+  }
+ ],
+ "never_inside": {
+  "K2": {
+   "closest_foot_to_polygon_m": 0.48
+  },
+  "K3": {
+   "closest_foot_to_polygon_m": 0.124
+  },
+  "P01": {
+   "closest_foot_to_polygon_m": 1.832
+  },
+  "P02": {
+   "closest_foot_to_polygon_m": 1.041
+  },
+  "P03": {
+   "closest_foot_to_polygon_m": 1.721
+  },
+  "P04": {
+   "closest_foot_to_polygon_m": 1.033
+  },
+  "P05": {
+   "closest_foot_to_polygon_m": 1.964
+  },
+  "P06": {
+   "closest_foot_to_polygon_m": 1.062
+  },
+  "P07": {
+   "closest_foot_to_polygon_m": 5.291
+  }
+ },
+ "note": "An entry = the feet midpoint crossing from the public side into the polygon. Walking back out is not an intrusion."
+}

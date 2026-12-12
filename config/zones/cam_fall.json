@@ -1,0 +1,70 @@
+{
+  "camera_id": "cam_fall",
+  "frame_size": [
+    1920,
+    1080
+  ],
+  "module": "safety",
+  "source_zones": "data/sintetic/fall_yes_plaza/zones.json",
+  "calibration": {
+    "location_m": [
+      4.400000095367432,
+      -9.75,
+      5.0
+    ],
+    "tilt_down_deg": 35.0,
+    "focal_mm_fullframe": 24.0,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "fps": 24,
+    "distance_to_fall_spot_centre_m": 8.72
+  },
+  "zones": [
+    {
+      "id": "fall_spot",
+      "type": "area",
+      "polygon": [
+        [
+          598.8,
+          746.2
+        ],
+        [
+          1321.2,
+          746.2
+        ],
+        [
+          1207.0,
+          397.7
+        ],
+        [
+          713.0,
+          397.7
+        ]
+      ],
+      "world_xy_m": [
+        [
+          2.4,
+          -4.6
+        ],
+        [
+          6.4,
+          -4.6
+        ],
+        [
+          6.4,
+          -0.6
+        ],
+        [
+          2.4,
+          -0.6
+        ]
+      ]
+    }
+  ],
+  "lines": [],
+  "params": {
+    "fall_seconds": 7
+  }
+}

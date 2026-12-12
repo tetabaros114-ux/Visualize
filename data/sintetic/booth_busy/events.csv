@@ -1,0 +1,16 @@
+id,role,event,scripted_time_s,measured_event_time_s,starts_moving_again_s,standing_duration_s,reached_waiting_position_s,left_customer_area_s
+K1,K1,stop in stop zone,1.0,1.0,7.0,6.0,,
+K5,K5,enter customer area,2.0,2.0,9.458,6.0,3.458,13.667
+A1,extra (stop pair),stop in stop zone,2.5,2.5,8.5,6.0,,
+A2,extra (stop pair),stop in stop zone,2.62,2.625,8.625,6.0,,
+B1,extra (entry pair),enter customer area,5.0,5.0,13.125,6.0,7.125,16.833
+B2,extra (entry pair),enter customer area,5.55,5.542,13.167,6.0,7.167,17.458
+K2,K2,stop in stop zone,7.5,7.5,13.5,6.0,,
+K6,K6,enter customer area,9.0,9.0,16.0,6.0,10.0,
+W,extra woman white dress,stop in stop zone,9.0,9.0,15.0,6.0,,
+K3,K3,stop in stop zone,9.5,9.5,15.5,6.0,,
+F1,extra (K3 friend),stop in stop zone,9.62,9.625,15.625,6.0,,
+F2,extra (K3 friend),stop in stop zone,9.74,9.708,15.708,6.0,,
+P,extra woman pink top,enter customer area,12.0,12.0,19.0,6.0,13.0,
+K4,K4,stop in stop zone,12.5,12.5,18.5,6.0,,
+M,extra man blue cap,stop in stop zone,13.0,13.0,19.0,6.0,,

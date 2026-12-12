@@ -1,0 +1,10 @@
+time_s,id,event,scripted,counts_as_intrusion
+2.0,K1,ENTRY: feet cross the public boundary into the forbidden area (x = 28.471 m),2.0,1
+5.999,K4,ENTRY: feet cross the public boundary into the forbidden area (x = 30.295 m),6.0,1
+6.5,K5,ENTRY: feet cross the public boundary into the forbidden area (x = 30.755 m),6.5,1
+7.85,K3,"stands right at the public boundary (feet outside), photo of the stage 8-13 s",7-14,0
+10.6,K1,leaves the forbidden area through the public boundary,by 11,0
+15.0,K6,ENTRY: feet cross the public boundary into the forbidden area (x = 30.282 m),15.0,1
+17.322,K5,leaves the forbidden area through the public boundary,by 18,0
+17.5,K4,leaves the forbidden area through the public boundary,by 18,0
+17.521,K6,leaves the forbidden area through the public boundary,by 18,0

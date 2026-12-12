@@ -1,0 +1,23 @@
+time_s,id,event,scripted_time_s,measured_time_s
+1.004,K1,enters queue lane (joins the queue),1-7 window,1.004
+1.703,K2,enters queue lane (joins the queue),1-7 window,1.703
+2.401,K3,enters queue lane (joins the queue),1-7 window,2.401
+6.083,K3,standing in the queue,,6.083
+6.375,K1,standing in the queue,,6.375
+6.375,K2,standing in the queue,,6.375
+7.0,E1,"cabin A door opens, E1 comes out and leaves right (cabin free)",7.0,7.0
+8.0,K1,crosses the service line (going to a toilet),8.0,8.0
+8.999,X1,enters queue lane (joins the queue),9.0,8.999
+10.0,E2,"cabin B door opens, E2 comes out and leaves right (cabin free)",10.0,10.0
+11.0,K2,crosses the service line (going to a toilet),11.0,11.0
+12.0,X2,enters queue lane (joins the queue),12.0,12.0
+12.5,K1,"K1 is inside cabin A, door closing",,12.5
+13.0,E3,"cabin C door opens, E3 comes out and leaves right (cabin free)",13.0,13.0
+14.0,K3,crosses the service line (going to a toilet),14.0,14.0
+14.583,X1,standing in the queue,,14.583
+16.0,E4,"cabin D door opens, E4 comes out and leaves right (cabin free)",16.0,16.0
+16.417,K2,"K2 is inside cabin B, door closing",,16.417
+17.0,X1,crosses the service line (going to a toilet),17.0,17.0
+17.583,K3,"K3 is inside cabin C, door closing",,17.583
+17.75,X2,standing in the queue,,17.75
+19.75,X1,"X1 is inside cabin D, door closing",,19.75

@@ -19,11 +19,14 @@ Se completează pe parcursul hackathonului.
 - CAVIAR, University of Edinburgh (CC BY-SA)
 - CAUCAFall, Mendeley Data (CC BY 4.0) – dacă e folosit
 - Roboflow Universe: fallen-person-uhif8 (CC BY 4.0) – dacă e folosit
+- `data/sintetic/` (toilets_queue_few, toilets_queue_many, booth_busy, fall_yes_plaza, restricted_backstage): clipuri sintetice 3D, făcute de echipă înainte de eveniment, doar ca date de test, randate în Blender [Ștefan completează unealta]; conținut generat cu AI, marcat ca atare (Art. 9.2). Vin cu cifrele corecte pe cadru (`ground_truth_per_frame.json`, `events.csv`).
+- `data/coada/laziz_short.mp4`, `data/coada/laziz_long.mp4`: filmare proprie, coadă reală la un local, cu acordul managerului, filmată din spate, fețele nu sunt păstrate, oamenii sunt blurați în afișare.
 
 ## Instrumente AI
 - Claude Code (Anthropic): asistent de programare pentru engine și web
 - Claude (Anthropic): research, plan, specificație, prompturi (înainte de eveniment)
 - 12 dec, 10:00: structura repo-ului, .gitignore, venv-ul, scriptul engine/check_mps.py, config/cameras.json, config/zones/cam_booth_test.json (coordonate copiate din plan/ZONE.md) și scheletul Next.js (create-next-app) au fost generate cu Claude Code.
+- 12 dec: `engine/tools/convert_blender_zones.py` (conversia zonelor clipurilor sintetice) și `engine/tools/draw_zones.py` (desenarea zonelor) au fost generate cu Claude Code.
 - (de completat pe parcurs)
 
 ## Filmări cu oameni

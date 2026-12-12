@@ -3,6 +3,21 @@
 > Descrierea de la înscriere: „Tracking video live la festivaluri: parcare, cozi, toalete, alerte de siguranță și trafic la standuri”.
 > **Schimbare 8 dec:** am scos parcarea și cozile la ieșiri. Am adăugat modulul `crowd` (densitate + agitație în mulțime). VISUALIZE nu e o aplicație separată pentru fani: datele ajung în aplicația festivalului printr-un API și un widget (`/embed`).
 
+> **Schimbare 12 dec (are prioritate față de tot ce scrie mai jos despre demo live, scena cu benzi, iPhone și /admin):**
+> - **La prezentare NU avem voie cu demo live:** nici camera, nici scena cu benzi. Toate sursele sunt clipuri înregistrate, rulate în buclă **la viteză reală** (nu mai repede) și procesate în timp real, ca niște camere.
+> - Câte o cameră pe clip (în `config/cameras.json`):
+>   - `cam_queue_few`, `cam_queue_many` (toilets): `data/sintetic/toilets_queue_few|many`
+>   - `cam_queue_real_short`, `cam_queue_real_long` (toilets): `data/coada/laziz_short|long.mp4`, coadă reală la un local, filmată din spate cu acordul managerului. **Oamenii se blurează automat în fluxul afișat** (`blur_people: true`).
+>   - `cam_booth` (booth): `data/sintetic/booth_busy`
+>   - `cam_fall` (safety): `data/sintetic/fall_yes_plaza`
+>   - `cam_restricted` (safety): `data/sintetic/restricted_backstage`
+>   - `cam_crowd` (crowd): `data/linie/shibuya_crossing.webm`, de la secunda 25
+>   - `cam_booth_test` rămâne pentru testul cu CAVIAR; `cam_live` e doar opțional, nu în demo.
+> - Fiecare sursă are `start_s` (și opțional `end_s`) configurabil și se repornește cu `POST /cameras/{id}/restart`, ca în prezentare să pornim clipul exact când vorbim despre el.
+> - **Clipurile Blender (`data/sintetic/`) sunt animate la 24 fps, dar `.mp4`-urile sunt scrise ca 30 fps** (480 de cadre = 20 s de scenă). De aceea au `"fps": 24` în `cameras.json`; timpii din `events.csv` / `ground_truth_per_frame.json` sunt în secunde de scenă (24 fps). Fiecare are și zonele lui, convertite în `config/zones/<camera_id>.json` cu `engine/tools/convert_blender_zones.py`.
+> - Zonele noi se desenează cu `engine/tools/draw_zones.py <camera_id>` (OpenCV: click pe colțuri și pe capetele liniilor, alegi tipul și id-ul, se salvează în `config/zones/<camera_id>.json`). **Editorul din `/admin` nu mai e prioritate.**
+> - Pasul „ceva vizibil” devine: `cam_queue_many` → YOLO + ByteTrack → MJPEG cu chenare și ID-uri + contor „oameni în cadru”.
+
 ## Regulile hackathonului (HACKSTAGE, 12–13 dec 2026) – din hackstage.ai/rules
 - **Confirmat de organizatori: NU lucrăm acasă peste noapte, doar cât suntem în locație.** Echipa e selectată în competiție; anexele (inclusiv acordul parental) sunt pregătite; echipamentul personal obișnuit (laptop, telefoane, trepied) nu trebuie declarat.
 - **Timp de lucru real: 12 dec 10:00–22:00 (~12 ore).** Locația se închide la 22:00 și se redeschide pe 13 dec la 09:00. Nu se poate dormi acolo și nu se lasă echipamente. Predarea e pe 13 dec, 10:00–11:00. Demo-urile și jurizarea sunt între 11:00 și 13:00.
@@ -132,19 +147,21 @@ Exemple de `data`:
 - Commit des. Înainte de demo: tag `demo-ready`.
 
 ## Ordinea de lucru și ce tăiem
-0. **Până la 11:30: ceva vizibil.** Camera live → YOLO persoane + tracking → MJPEG cu chenare și un contor de oameni, afișat într-o pagină simplă. E ce văd jurații dacă trec devreme.
+0. **Până la 11:30: ceva vizibil.** `cam_queue_many` (clip, la viteză reală) → YOLO persoane + tracking → MJPEG cu chenare și ID-uri și un contor de oameni, afișat într-o pagină simplă. E ce văd jurații dacă trec devreme.
 1. Motorul complet (zone, evenimente, WebSocket, /state).
 2. `booth` + `toilets` (aceeași logică de oameni în zone).
 3. Scheletul web + ecranele /fan și /sponsor.
 4. `crowd`: întâi densitatea, apoi agitația; widget-ul `/embed/fan`.
 5. `safety` (restricted, apoi fall) + /ops.
-6. Editorul de zone din `/admin`, calibrarea, pagina `/api`, modul de backup pentru demo.
+6. Calibrarea, pagina `/api`, butoanele de repornire a clipurilor (pentru prezentare). Editorul de zone din `/admin` doar dacă rămâne timp (zonele se desenează cu `engine/tools/draw_zones.py`).
 
 Dacă nu ajunge timpul, tăiem în ordine: agitația → `fall` (păstrăm `restricted`). Nu se taie: `toilets`, `booth`, `restricted`, densitatea.
 
 Plan pe ore (12 dec): 10–11:30 camera live cu chenare + contor, vizibil pe ecran · 11:30–12 scena live montată la masă (benzi, masă, trepied) și zonele ei desenate; motorul complet + web pe date false în paralel · 12–15 booth + toilets + ecranele /fan și /sponsor · 15–17 crowd (densitate, apoi agitație) + widget-ul /embed/fan · 17–19 safety (restricted, apoi fall) + /ops · 19–20:30 calibrare + pagina /api · 20:30–22 înghețat codul, repo urcat, clipurile de backup înregistrate cu scena și trepiedul exact ca la demo. 13 dec: 09–10 ultimele reglaje + repetiție, 10–11 predare.
 
 ## Demo
+> **Depășit pe 12 dec:** fără demo live. Vezi „Schimbare 12 dec” de sus; secțiunile de mai jos despre iPhone, scena live și checklist-ul ei rămân doar ca istoric.
+
 - **Live (iPhone pe trepied, sus):** coadă, stand (o masă), zona interzisă, cădere jucată, apoi agitația (toată echipa stă în zona mulțimii, apoi fuge brusc în direcții diferite).
 - **Din fișier:** densitatea mulțimii, pe `data/linie/shibuya_crossing.webm` (secundele ~25–50; la ~20 s clipul are o tranziție între două cadre suprapuse, de evitat), prezentată ca „camera de deasupra scenei”. NU pe `pexels_crosswalk_top_busy.mp4`: are doar ~15 oameni, iar filmat drept de sus YOLO pune chenare pe umbre. Cu 3 oameni nu se poate arăta o mulțime live.
 - **Integrarea:** widget-ul `/embed/fan` arătat într-un cadru de telefon, ca într-o aplicație de festival, plus pagina `/api`.
