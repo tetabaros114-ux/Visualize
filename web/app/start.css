@@ -84,15 +84,17 @@
   animation: st-peek-in 1300ms var(--d) cubic-bezier(0.25, 0.8, 0.3, 1) both;
 }
 /* stânga sus (deasupra titlului), dreapta jos (lângă butoane): rămân în spațiul gol la orice lățime;
-   din fiecare se vede cam 84%, restul iese din ecran */
-.st-peek.l { left: calc(var(--w) * -0.16); --y: 23svh; --r: 10deg; --s: -1; --d: 150ms; --cd: 1250ms; }
+   din fiecare se vede cam 84%, restul iese din ecran. Vârful ochiului din stânga urcă cel mult la
+   0,48 × --w deasupra centrului feței (în repaus 0,37, plus săritura ochilor și plutirea): centrul coboară
+   cât e nevoie ca fața să rămână mereu sub antet, deci și sub logo. */
+.st-peek.l { left: calc(var(--w) * -0.16); --y: max(23svh, calc(72px + var(--w) * 0.48)); --r: 10deg; --s: -1; --d: 150ms; --cd: 1250ms; }
 .st-peek.r { right: calc(var(--w) * -0.16); --y: 69svh; --r: -10deg; --s: 1; --d: 320ms; --cd: 1420ms; }
 @media (max-width: 1300px) {
-  .st-peek { --w: min(30vw, 50svh); }
+  .st-peek { --w: min(27vw, 46svh); }
 }
 @media (max-width: 1100px) {
-  .st-peek { --w: clamp(190px, min(40vw, 34svh), 500px); }
-  .st-peek.l { --y: 22svh; }
+  .st-peek { --w: clamp(190px, min(40vw, 32svh), 500px); }
+  .st-peek.l { --y: max(22svh, calc(72px + var(--w) * 0.48)); }
   .st-peek.r { --y: 76svh; }
 }
 @media (max-width: 640px) {
@@ -155,11 +157,12 @@
   25.2% { transform: translateY(-3px); animation-timing-function: ease-in; }
   30%, 100% { transform: none; }
 }
-/* ochii: se ridică și se depărtează, stau acolo cât se rotesc, apoi sar și cad pe locul lor, turtiți */
+/* ochii: se depărtează (mai mult în lături decât în sus), stau acolo cât se rotesc, apoi sar și cad pe
+   locul lor, turtiți */
 @keyframes st-eye-l {
   0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-  5.4%, 15% { transform: translate(-44px, -72px); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-  18.6% { transform: translate(-22px, -118px) scale(0.94, 1.08); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  5.4%, 15% { transform: translate(-56px, -16px); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  18.6% { transform: translate(-30px, -40px) scale(0.94, 1.08); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
   22.8% { transform: translate(0, 6px) scale(1.16, 0.82); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
   25.8% { transform: translate(0, -16px) scale(0.96, 1.05); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
   28.2% { transform: translate(0, 2px) scale(1.03, 0.97); animation-timing-function: ease-out; }
@@ -167,8 +170,8 @@
 }
 @keyframes st-eye-r {
   0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-  5.4%, 15% { transform: translate(44px, -72px); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-  18.6% { transform: translate(22px, -118px) scale(0.94, 1.08); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  5.4%, 15% { transform: translate(56px, -16px); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  18.6% { transform: translate(30px, -40px) scale(0.94, 1.08); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
   22.8% { transform: translate(0, 6px) scale(1.16, 0.82); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
   25.8% { transform: translate(0, -16px) scale(0.96, 1.05); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
   28.2% { transform: translate(0, 2px) scale(1.03, 0.97); animation-timing-function: ease-out; }
