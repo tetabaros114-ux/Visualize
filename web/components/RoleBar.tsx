@@ -1,16 +1,18 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { RotateCcw } from "@/components/icons";
+import { BTN_SECONDARY_D, BTN_SECONDARY_L, BTN_SIZE, CONTAINER, LABEL } from "@/components/styles";
 import { engineUrl, restartCamera, type CameraInfo } from "@/lib/engine";
 
 export type Role = "fan" | "festival" | "sponsor";
 
-const ROLES: { id: Role; label: string; href: string }[] = [
-  { id: "fan", label: "Fan", href: "/fan" },
-  { id: "festival", label: "Festival", href: "/ops" },
-  { id: "sponsor", label: "Sponsor", href: "/sponsor" },
-];
+/* Trecerea între experiențe e în meniul de sus (Nav); aici doar numele experienței curente. */
+const ROLE_TITLE: Record<Role, string> = {
+  fan: "Experiența fanului",
+  festival: "Experiența festivalului",
+  sponsor: "Experiența sponsorului",
+};
 
 type Status =
   | { kind: "idle" }
@@ -44,8 +46,8 @@ function statusText(s: Status) {
   }
 }
 
-/** Bara de sus pentru demo: „Ești în: Fan / Festival / Sponsor” (trecere între experiențe), fraza
- *  „Ce vezi aici” (primită ca parametru) și butonul „Repornește demo-ul”.
+/** Bara de context de sub meniu: experiența curentă, fraza „Ce vezi aici” (primită ca parametru) și
+ *  butonul „Repornește demo-ul”. Trecerea Fan / Festival / Sponsor e în meniu (Nav).
  *  Se pune deasupra lui <main>, cât tot ecranul. `dark` = pe paginile cu fundal graphite (/ops). */
 export default function RoleBar({
   current,
@@ -80,71 +82,26 @@ export default function RoleBar({
   const failed = status.kind === "error" || (status.kind === "done" && status.ok < status.total);
 
   return (
-    <div className={`border-b print:hidden ${dark ? "border-white/10 bg-graphite text-polar" : "border-line bg-glacier text-graphite"}`}>
-      <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 gap-y-2.5 px-6 py-2.5">
-        <nav aria-label="Experiența" className="flex items-center gap-2.5">
-          <span className="text-sm font-medium">Ești în:</span>
-          <div className={`flex rounded-full p-0.5 ${dark ? "bg-white/10" : "bg-white/70 ring-1 ring-graphite/10"}`}>
-            {ROLES.map((r) => {
-              const active = r.id === current;
-              return (
-                <Link
-                  key={r.id}
-                  href={r.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`rounded-full px-3.5 py-1 text-sm font-medium transition-colors ${
-                    active
-                      ? dark
-                        ? "bg-polar text-graphite"
-                        : "bg-graphite text-white"
-                      : dark
-                        ? "text-polar/80 hover:bg-white/10 hover:text-polar"
-                        : "text-graphite hover:bg-white"
-                  }`}
-                >
-                  {r.label}
-                </Link>
-              );
-            })}
-          </div>
-        </nav>
-
-        <p className="min-w-0 flex-1 basis-80 text-sm leading-snug">
-          <span className="font-semibold">Ce vezi aici: </span>
-          <span className={dark ? "text-polar/80" : ""}>{whatYouSee}</span>
+    <div className={`border-b print:hidden ${dark ? "border-hair-d bg-graphite text-polar" : "border-hair-l bg-white text-graphite"}`}>
+      <div className={`${CONTAINER} flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:gap-6`}>
+        <p className="min-w-0 flex-1 text-14">
+          <span className={`${LABEL} mr-2 ${dark ? "text-fg-2" : "text-muted"}`}>{ROLE_TITLE[current]}</span>
+          <span className={dark ? "text-fg-2" : "text-muted"}>{whatYouSee}</span>
         </p>
 
-        <div className="flex items-center">
+        <div className="flex items-center gap-3">
           {/* mereu în pagină (regiune aria-live); goală nu ocupă loc */}
           <span
             role="status"
             aria-live="polite"
-            className={`mr-3 max-w-64 text-right text-xs leading-snug empty:mr-0 ${
-              failed ? (dark ? "text-critical" : "text-critical-ink") : dark ? "text-polar/70" : ""
+            className={`max-w-64 text-12 empty:hidden sm:text-right ${
+              failed ? (dark ? "text-critical" : "text-critical-ink") : dark ? "text-fg-2" : "text-muted"
             }`}
           >
             {statusText(status)}
           </span>
-          <button
-            type="button"
-            onClick={restart}
-            disabled={busy}
-            className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold transition-opacity disabled:opacity-60 ${
-              dark ? "bg-arctic text-graphite" : "bg-graphite text-white"
-            }`}
-          >
-            <svg
-              viewBox="0 0 16 16"
-              className={`size-3.5 ${busy ? "motion-safe:animate-spin" : ""}`}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-            >
-              <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" />
-            </svg>
+          <button type="button" onClick={restart} disabled={busy} className={`${dark ? BTN_SECONDARY_D : BTN_SECONDARY_L} ${BTN_SIZE.sm}`}>
+            <RotateCcw size={16} className={busy ? "motion-safe:animate-spin [animation-direction:reverse]" : ""} />
             Repornește demo-ul
           </button>
         </div>

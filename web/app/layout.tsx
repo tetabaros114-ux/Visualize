@@ -13,7 +13,7 @@ const outfit = localFont({
 export const metadata: Metadata = {
   title: "VISUALIZE",
   description: "Tracking video la festivaluri: cozi, standuri, siguranță, mulțime",
-  icons: { icon: "/brand/icon-color.svg" },
+  /* favicon: app/icon.svg = iconița color a lui Flo (originalul, nemodificat) */
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -27,6 +27,12 @@
   --muted: #6e6e73;
   --line: #e7e7e7;
   --axis: #c2c2c2;
+
+  /* Redesign 12 dec (direcția „produs comercial”): suprafețele și textul pe graphite */
+  --surface: #232326;    /* card pe graphite */
+  --surface-2: #2a2a2e;  /* al doilea nivel: câmpuri, miniaturi, segmente */
+  --fg-2: #a1a1a6;       /* text secundar pe graphite */
+  --fg-3: #6e6e73;       /* text terțiar pe graphite (doar etichete scurte, nu fraze) */
 }
 
 @theme inline {
@@ -51,6 +57,62 @@
   --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius-card: 20px;
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-hair-d: rgb(255 255 255 / 0.08); /* borduri pe graphite */
+  --color-hair-l: rgb(0 0 0 / 0.06);       /* borduri pe light */
+}
+
+/* Scara fixă de mărimi (12/14/16/20/24/32/48/72) + cifrele mari (56/64). Doar două greutăți pe ecran:
+   400 (text) și 600 (titluri, cifre, etichete, butoane). */
+@theme {
+  --text-12: 12px;
+  --text-12--line-height: 16px;
+  --text-14: 14px;
+  --text-14--line-height: 20px;
+  --text-16: 16px;
+  --text-16--line-height: 24px;
+  --text-20: 20px;
+  --text-20--line-height: 28px;
+  --text-24: 24px;
+  --text-24--line-height: 32px;
+  --text-32: 32px;
+  --text-32--line-height: 40px;
+  --text-48: 48px;
+  --text-48--line-height: 52px;
+  --text-56: 56px;
+  --text-56--line-height: 56px;
+  --text-64: 64px;
+  --text-64--line-height: 64px;
+  --text-72: 72px;
+  --text-72--line-height: 76px;
+
+  --animate-live: vz-live 2s ease-in-out infinite;
+  --animate-fade-in: vz-fade-in 300ms ease-out both;
+
+  @keyframes vz-live {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.45;
+      transform: scale(0.86);
+    }
+  }
+  @keyframes vz-fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }
 
 body {
