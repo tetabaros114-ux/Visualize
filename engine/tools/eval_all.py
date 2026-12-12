@@ -697,6 +697,9 @@ class Surge(Case):
     ZONES = {"front_half": ("față", "people_front_half_30m2", "density_front_half_30m2_per_m2"),
              "back_half": ("spate", "people_back_half_30m2", "density_back_half_30m2_per_m2")}
     WAVE = (6.0, 11.0)     # s în adevăr: valul traversează zona (CITESTE.txt)
+    # ce se întâmplă în clip după val (CITESTE.txt): oamenii se împotrivesc și se depărtează de colțul strivit,
+    # apoi se dau înapoi și cei din spate pleacă
+    PHASES = [(0.0, 6.0, "calm"), (6.0, 11.0, "val"), (11.0, 15.0, "recul"), (15.0, 20.01, "retragere")]
     QUIET = 5.0            # până aici nu are voie nicio alertă
     CALM = 5.5             # partea calmă pe care se calibrează pragul
 
@@ -775,7 +778,8 @@ class Surge(Case):
                 self.alerts.append({"frame": frame, "time_s": sec_of(frame), "zone_id": zid,
                                     "direction_deg": int(round(st["surge"]["deg"])), "direction": m._dir_name(st["surge"]["deg"]),
                                     "speed": round(mo["speed"], 3), "since_s": round(st["surge"]["since"], 2)})
-                self.banner(frame, f"ALERTA: VAL IN MULTIME ({self.ZONES[zid][0]})".replace("ț", "t").replace("ă", "a"), CORAL, 60)
+                text = f"ALERTA: VAL IN MULTIME ({self.ZONES[zid][0]}), spre {self.alerts[-1]['direction']}"
+                self.banner(frame, text.translate(str.maketrans("țăâîș", "taais")), CORAL, 60)
             (self._active.add if st["surge"] is not None else self._active.discard)(zid)
         self.rows.append(row)
 
@@ -822,6 +826,7 @@ class Surge(Case):
         in_wave = [a for a in self.alerts if self.WAVE[0] <= a["time_s"] <= self.WAVE[1]]
         other = [a for a in self.alerts if a not in quiet and a not in in_wave]
         for a in self.alerts:   # direcția reală a oamenilor din zonă, în secunda de dinaintea alertei
+            a["phase"] = next((name for t0, t1, name in self.PHASES if t0 <= a["time_s"] < t1), None)
             sp, deg = self.truth_vec(a["zone_id"], a["frame"] - 24, a["frame"])
             a["truth_speed"], a["truth_direction_deg"] = sp, deg
             a["truth_direction"] = None if deg is None else self.dir_name(deg)
@@ -861,6 +866,8 @@ class Surge(Case):
                          {"label": "alertă în timpul valului (6–11 s)", "engine": 1 if in_wave else 0, "truth": 1}]
             if first and first["direction_error_deg"] is not None:
                 accuracy.append({"label": "direcția valului (grade)", "engine": first["direction_deg"], "truth": first["truth_direction_deg"]})
+            if other:   # reculul și retragerea de după val: tot mișcări comune ale mulțimii, nu alarme în gol
+                accuracy.append({"label": "alerte după val (recul, retragere)", "value": len(other)})
             result = (f"alertă la {first['time_s']:.1f} s, spre {first['direction']}" if first else "nicio alertă în timpul valului") \
                 + f"; {len(quiet)} alerte între 0 și 5 s"
         features = [{"id": "surge", "label": "Alertă „val în mulțime”", "active": self.feature_on, "passed": ok,
