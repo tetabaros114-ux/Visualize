@@ -245,6 +245,7 @@ class CameraPipeline:
             "pos_s": round(f.pos_s, 2) if f else None, "fps": self.source.fps,
             "start_s": self.cfg["start_s"], "end_s": self.cfg["end_s"],
             "blur_people": self.cfg["blur_people"], "credit": self.cfg.get("credit"),
+            "public_name": self.cfg.get("public_name"), "public_kind": self.cfg.get("public_kind"),
             "video": f"/video/{self.id}",
             "zones_id": self.cfg.get("zones") or self.id,
             "zones": [{"id": z.id, "type": z.type} for z in self.processor.zones.zones] if self.processor else [],

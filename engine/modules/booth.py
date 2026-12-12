@@ -17,7 +17,8 @@ Emite (type "metric", module "booth", zone_id = zona `front`), o dată la `every
       "avg_dwell_s": 74, "in_front": 3, "inside": 2,
       "interval_s": 900, "interval_start": 1765540800,
       "interval": { "passersby": 40, "stopped": 9, "entered": 3 },
-      "history": [ { "start": ..., "passersby": ..., "stopped": ..., "entered": ... }, ... ] }
+      "history": [ { "start": ..., "passersby": ..., "stopped": ..., "entered": ... }, ... ],
+      "history_1m": [ ... la fel, pe minut ... ], "since": <ora de la care se adună totalurile> }
 `stop_rate` = opriri / trecători; `enter_rate` = intrări / opriri. Intervalele sunt de 15 minute
 (ceas real). Totalurile NU se resetează la bucla clipului (clipul joacă rolul unei camere care
 filmează continuu); doar starea fiecărui om se resetează.
@@ -41,6 +42,7 @@ class BoothModule(Module):
         "speed_window_s": 1.0,
         "interval_s": 900,
         "history_intervals": 8,
+        "minute_history": 30,        # și pe minut (ultimele 30), pentru graficul din demo
         "every_s": 1.0,
     }
 
@@ -48,6 +50,8 @@ class BoothModule(Module):
         self.totals = {"passersby": 0, "stopped": 0, "entered": 0, "direct_entries": 0}
         self.dwells: list[float] = []
         self.intervals: OrderedDict = OrderedDict()
+        self.minutes: OrderedDict = OrderedDict()
+        self.since: float | None = None
         self.H = None
         self._H_built = False
         super().__init__(*a, **k)
@@ -88,20 +92,30 @@ class BoothModule(Module):
         return float(np.hypot(x1 - old[1], y1 - old[2])) / px_scale / dt, False
 
     # ---------------------------------------------------------------- cadru
+    @staticmethod
+    def _bucket_in(store: OrderedDict, wall: float, size: float, keep: int):
+        start = int(wall // size * size)
+        if start not in store:
+            store[start] = {"start": start, "passersby": 0, "stopped": 0, "entered": 0}
+            while len(store) > keep:
+                store.popitem(last=False)
+        return store[start]
+
     def _bucket(self, wall: float):
-        start = int(wall // self.params["interval_s"] * self.params["interval_s"])
-        if start not in self.intervals:
-            self.intervals[start] = {"start": start, "passersby": 0, "stopped": 0, "entered": 0}
-            while len(self.intervals) > self.params["history_intervals"]:
-                self.intervals.popitem(last=False)
-        return self.intervals[start]
+        return self._bucket_in(self.intervals, wall, self.params["interval_s"], self.params["history_intervals"])
+
+    def _minute(self, wall: float):
+        return self._bucket_in(self.minutes, wall, 60, self.params["minute_history"])
 
     def _count(self, key: str, wall: float):
         self.totals[key] += 1
         self._bucket(wall)[key] += 1
+        self._minute(wall)[key] += 1
 
     def on_frame(self, ft):
         p = self.params
+        if self.since is None:
+            self.since = ft.wall
         if not self._H_built:
             self._ground(ft.frame_size)
         px_scale = ft.frame_size[0] / 1920.0
@@ -169,6 +183,7 @@ class BoothModule(Module):
             all_dwells = self.dwells + ongoing
             tot = self.totals
             cur = self._bucket(ft.wall)
+            self._minute(ft.wall)  # minutele fără evenimente apar cu 0
             self.emit("metric", front_id, {
                 "passersby": tot["passersby"], "stopped": tot["stopped"], "entered": tot["entered"],
                 "stop_rate": round(tot["stopped"] / tot["passersby"], 2) if tot["passersby"] else None,
@@ -179,4 +194,6 @@ class BoothModule(Module):
                 "interval_s": p["interval_s"], "interval_start": cur["start"],
                 "interval": {k: cur[k] for k in ("passersby", "stopped", "entered")},
                 "history": list(self.intervals.values()),
+                "history_1m": list(self.minutes.values()),
+                "since": round(self.since, 1),
             })

@@ -32,7 +32,13 @@ Se completează pe parcursul hackathonului.
 - 12 dec: motorul complet (`engine/geometry.py`, `tracks.py`, `modules/base.py`, `modules/debug.py`, `Processor` din `pipeline.py`), `engine/tools/run_clip.py` și `engine/tests/test_core.py` au fost generate cu Claude Code.
 - 12 dec: modulul `engine/modules/toilets.py` și `engine/tools/eval_toilets.py` au fost generate cu Claude Code.
 - 12 dec: modulul `engine/modules/booth.py` și `engine/tools/eval_booth.py` au fost generate cu Claude Code.
+- 12 dec: scheletul web (`web/app/(screens)/`, `/fan`, `/embed/fan`, `/sponsor`, `web/components/`) a fost generat cu Claude Code, după brief-ul de design și kitul de brand al lui Flo.
 - (de completat pe parcurs)
 
 ## Filmări cu oameni
 - Doar membrii echipei sau persoane care și-au dat acordul. Fără recunoaștere facială, fără salvare de video.
+
+## Brand și fonturi
+- Logo-ul, iconul și paleta VISUALIZE: făcute de Flo (echipă), din kitul „Brand Identity Visualize”, copiate în `web/public/brand/`. [Flo completează dacă a folosit unelte AI pentru logo; dacă da, se marchează ca generat cu AI, Art. 9.2.]
+- Fontul Outfit (SIL Open Font License 1.1), în `web/app/fonts/outfit/` (licența în `OFL.txt`).
+- Culorile de stare (verde / galben / roșu) nu sunt încă în brand: valori standard, temporare.

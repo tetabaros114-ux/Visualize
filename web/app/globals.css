@@ -1,26 +1,47 @@
 @import "tailwindcss";
 
+/* Tokenii VISUALIZE (brand Flo, 12 dec): paleta „Brand Identity Visualize”, font Outfit.
+   Culorile de stare nu sunt încă în brand: verde / galben / roșu standard, mereu cu text și
+   icon lângă (niciodată doar culoarea). */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --graphite: #1d1d1f;
+  --polar: #f5f5f7;
+  --electric: #0e84f2;
+  --arctic: #99e7fd;
+  --glacier: #cbebf6;
+
+  --good: #0aac23;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+
+  --background: var(--polar);
+  --foreground: var(--graphite);
+  --muted: #6e6e73;
+  --line: #e7e7e7;
+  --axis: #c2c2c2;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-graphite: var(--graphite);
+  --color-polar: var(--polar);
+  --color-electric: var(--electric);
+  --color-arctic: var(--arctic);
+  --color-glacier: var(--glacier);
+  --color-good: var(--good);
+  --color-warning: var(--warning);
+  --color-critical: var(--critical);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-axis: var(--axis);
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-card: 20px;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
 }

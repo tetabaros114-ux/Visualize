@@ -1,28 +1,24 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+/* Outfit (SIL Open Font License), din kitul de brand al lui Flo */
+const outfit = localFont({
+  src: "./fonts/outfit/Outfit-VariableFont_wght.ttf",
+  variable: "--font-outfit",
+  weight: "100 900",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
   title: "VISUALIZE",
   description: "Tracking video la festivaluri: cozi, standuri, siguranță, mulțime",
+  icons: { icon: "/brand/icon-color.svg" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="ro"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
+    <html lang="ro" className={`${outfit.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

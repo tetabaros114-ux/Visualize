@@ -4,7 +4,7 @@ import { useState } from "react";
 import { engineUrl, restartCamera, useCameras, useEngine } from "@/lib/engine";
 
 export default function LivePage() {
-  const { connected, latest } = useEngine();
+  const { latest } = useEngine();
   const cameras = useCameras();
   const running = cameras.filter((c) => c.running);
   const [picked, setPicked] = useState<string | null>(null);
@@ -16,16 +16,10 @@ export default function LivePage() {
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">VISUALIZE</h1>
-          <p className="text-sm opacity-70">Cameră → YOLO26 + ByteTrack → oameni în cadru, în timp real</p>
-        </div>
-        <span
-          className={`rounded-full px-3 py-1 text-sm ${connected ? "bg-green-600/20 text-green-500" : "bg-red-600/20 text-red-500"}`}
-        >
-          {connected ? "engine conectat" : "engine deconectat"}
-        </span>
+      <header>
+        <p className="text-sm font-semibold uppercase tracking-wide text-electric">Camere</p>
+        <h1 className="mt-1 text-3xl font-semibold">Ce vede sistemul acum</h1>
+        <p className="text-sm text-muted">Clipuri înregistrate, rulate la viteză reală · YOLO26 + ByteTrack · zonele și liniile desenate</p>
       </header>
 
       {running.length > 1 && (
@@ -34,7 +28,7 @@ export default function LivePage() {
             <button
               key={c.id}
               onClick={() => setPicked(c.id)}
-              className={`rounded-md border px-3 py-1 text-sm ${c.id === camId ? "border-current font-semibold" : "opacity-60"}`}
+              className={`rounded-full px-4 py-1.5 text-sm ${c.id === camId ? "bg-graphite font-semibold text-white" : "bg-white text-muted"}`}
             >
               {c.name}
             </button>
@@ -43,7 +37,7 @@ export default function LivePage() {
       )}
 
       <section className="grid gap-6 md:grid-cols-[1fr_16rem]">
-        <div className="overflow-hidden rounded-xl bg-black">
+        <div className="overflow-hidden rounded-[20px] bg-graphite">
           {/* MJPEG: browserul îl afișează direct într-un <img> */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -55,26 +49,26 @@ export default function LivePage() {
         </div>
 
         <aside className="flex flex-col gap-4">
-          <div className="rounded-xl border border-current/15 p-5">
-            <div className="text-sm opacity-70">Oameni în cadru</div>
-            <div className="text-7xl font-bold tabular-nums">{status?.people ?? "–"}</div>
+          <div className="rounded-[20px] bg-white p-5">
+            <div className="text-sm text-muted">Oameni în cadru</div>
+            <div className="text-7xl font-semibold">{status?.people ?? "–"}</div>
           </div>
-          <dl className="grid grid-cols-2 gap-2 rounded-xl border border-current/15 p-4 text-sm">
-            <dt className="opacity-70">Cameră</dt>
+          <dl className="grid grid-cols-2 gap-2 rounded-[20px] bg-white p-4 text-sm">
+            <dt className="text-muted">Cameră</dt>
             <dd className="font-mono">{camId}</dd>
-            <dt className="opacity-70">Cadre/s</dt>
+            <dt className="text-muted">Cadre/s</dt>
             <dd className="tabular-nums">{status?.proc_fps ?? "–"}</dd>
-            <dt className="opacity-70">Poziție clip</dt>
+            <dt className="text-muted">Poziție clip</dt>
             <dd className="tabular-nums">{status ? `${status.pos_s.toFixed(1)} s` : "–"}</dd>
           </dl>
           <button
             onClick={() => restartCamera(camId)}
-            className="rounded-md bg-foreground px-4 py-2 text-sm font-semibold text-background"
+            className="rounded-full bg-electric px-4 py-2 text-sm font-semibold text-white"
           >
             Repornește clipul
           </button>
-          {cam?.error && <p className="text-sm text-red-500">{cam.error}</p>}
-          {cam?.credit && <p className="text-xs opacity-60">{cam.credit}</p>}
+          {cam?.error && <p className="text-sm text-critical">{cam.error}</p>}
+          {cam?.credit && <p className="text-xs text-muted">{cam.credit}</p>}
         </aside>
       </section>
     </main>

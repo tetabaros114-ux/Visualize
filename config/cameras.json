@@ -12,7 +12,9 @@
       "start_s": 0,
       "loop": true,
       "demo": true,
-      "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă"
+      "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă",
+      "public_name": "Toalete · Zona A, lângă intrare",
+      "public_kind": "toilets"
     },
     {
       "id": "cam_queue_many",
@@ -25,7 +27,9 @@
       "start_s": 0,
       "loop": true,
       "demo": true,
-      "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă"
+      "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă",
+      "public_name": "Toalete · Zona B, lângă scena mare",
+      "public_kind": "toilets"
     },
     {
       "id": "cam_queue_demo",
@@ -40,7 +44,9 @@
       "demo": true,
       "blur_people": "full",
       "credit": "Filmare proprie, cu acordul localului",
-      "_doc": "Secundele 1180–1230 din filmarea brută (20 s de intrare + fereastra 20:00–20:30, 4 plecări). Pe ecran: timpul estimat (oameni / ritm); timpul măsurat direct NU se afișează (track-uri rupte în mulțimea densă)."
+      "_doc": "Secundele 1180–1230 din filmarea brută (20 s de intrare + fereastra 20:00–20:30, 4 plecări). Pe ecran: timpul estimat (oameni / ritm); timpul măsurat direct NU se afișează (track-uri rupte în mulțimea densă).",
+      "public_name": "Food court · ridicarea comenzilor",
+      "public_kind": "food"
     },
     {
       "id": "cam_queue_real",
@@ -69,7 +75,9 @@
       "start_s": 0,
       "loop": true,
       "demo": true,
-      "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă"
+      "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă",
+      "public_name": "Standul partenerului",
+      "public_kind": "booth"
     },
     {
       "id": "cam_fall",
@@ -82,7 +90,9 @@
       "start_s": 0,
       "loop": true,
       "demo": true,
-      "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă"
+      "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă",
+      "public_name": "Piața centrală",
+      "public_kind": "area"
     },
     {
       "id": "cam_restricted",
@@ -95,7 +105,9 @@
       "start_s": 0,
       "loop": true,
       "demo": true,
-      "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă"
+      "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă",
+      "public_name": "Backstage",
+      "public_kind": "area"
     },
     {
       "id": "cam_crowd",
@@ -108,7 +120,9 @@
       "end_s": 50,
       "loop": true,
       "demo": true,
-      "credit": "Basile Morin, Wikimedia Commons, CC BY-SA 4.0"
+      "credit": "Basile Morin, Wikimedia Commons, CC BY-SA 4.0",
+      "public_name": "Scena mare",
+      "public_kind": "crowd"
     },
     {
       "id": "cam_booth_test",
@@ -120,7 +134,9 @@
       "start_s": 0,
       "loop": true,
       "demo": false,
-      "credit": "CAVIAR, University of Edinburgh, CC BY-SA"
+      "credit": "CAVIAR, University of Edinburgh, CC BY-SA",
+      "public_name": "Stand (test CAVIAR)",
+      "public_kind": "booth"
     },
     {
       "id": "cam_live",

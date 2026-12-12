@@ -28,7 +28,73 @@ export type CameraInfo = {
   proc_fps?: number;
   pos_s?: number;
   credit?: string | null;
+  public_name?: string | null;
+  public_kind?: string | null;
 };
+
+/* --- datele modulelor (schema din CLAUDE.md) --- */
+export type ToiletsData = {
+  people: number;
+  at_least: boolean;
+  people_yolo: number;
+  people_by_length: number | null;
+  served_total: number;
+  served_per_min: number;
+  rate_source: "default" | "blend" | "measured";
+  est_wait_min: number | null;
+};
+
+export type BoothBucket = { start: number; passersby: number; stopped: number; entered: number };
+
+export type BoothData = {
+  passersby: number;
+  stopped: number;
+  entered: number;
+  stop_rate: number | null;
+  enter_rate: number | null;
+  avg_dwell_s: number | null;
+  stopped_front_only: number;
+  in_front: number;
+  inside: number;
+  interval_s: number;
+  history: BoothBucket[];
+  history_1m: BoothBucket[];
+  since: number;
+};
+
+export type CrowdData = {
+  people: number;
+  area_m2: number;
+  density: number;
+  level: "green" | "yellow" | "red";
+  agitation?: number;
+  agitated?: boolean;
+};
+
+/** Ultimele evenimente ale unui modul, câte unul pe (cameră, zonă). */
+export function eventsOf<T>(latest: Record<string, EngineEvent>, module: string, type = "metric") {
+  return Object.values(latest)
+    .filter((e) => e.module === module && e.type === type)
+    .map((e) => ({ ...e, data: e.data as T }));
+}
+
+/** Ceas care se actualizează (pentru „acum X s” și date vechi). */
+export function useNow(everyMs = 1000): number {
+  // 0 la randarea pe server (fără Date.now() în prerender); ceasul real pornește în browser
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const first = setTimeout(() => setNow(Date.now()), 0);
+    const t = setInterval(() => setNow(Date.now()), everyMs);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+    };
+  }, [everyMs]);
+  return now;
+}
+
+/** Un eveniment e „proaspăt” dacă a venit în ultimele `maxAgeS` secunde. */
+export const isFresh = (ts: number, now: number, maxAgeS = 15) => !now || now / 1000 - ts < maxAgeS;
 
 /* --- o singură conexiune WebSocket, partajată de toate componentele --- */
 type Store = { connected: boolean; latest: Record<string, EngineEvent> };

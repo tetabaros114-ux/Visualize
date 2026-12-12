@@ -83,6 +83,7 @@ def cameras():
             out.append(PIPELINES[cid].info())
         else:
             out.append({"id": cid, "name": cfg.get("name", cid), "modules": cfg.get("modules", []),
+                        "public_name": cfg.get("public_name"), "public_kind": cfg.get("public_kind"),
                         "running": False, "demo": cfg.get("demo", False)})
     return out
 
