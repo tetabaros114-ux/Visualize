@@ -307,6 +307,20 @@
 
 /* ============ ZONE ============ */
 .org .zones3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; flex: none; }
+
+/* ============ IMPACT AZI (Acasă) ============ */
+.org .imp { padding: 24px; display: flex; flex-direction: column; gap: 16px; flex: none; }
+.org .imp-t { font-weight: 600; font-size: 14px; line-height: 20px; }
+.org .imp-g { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.org .imp-i { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 0 24px; border-left: 1px solid var(--o-line); }
+.org .imp-i:first-child { padding-left: 0; border-left: 0; }
+.org .imp-i:last-child { padding-right: 0; }
+.org .imp-f { font-size: 12.5px; line-height: 1.45; color: var(--o-text-2); }
+@media (max-width: 1023px) {
+  .org .imp-g { grid-auto-flow: row; }
+  .org .imp-i { padding: 16px 0 0; margin-top: 16px; border-left: 0; border-top: 1px solid var(--o-line); }
+  .org .imp-i:first-child { padding-top: 0; margin-top: 0; border-top: 0; }
+}
 .org .zc { padding: 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .org .zc-n { font-weight: 600; font-size: 14px; white-space: nowrap; }
 .org .mini { display: flex; align-items: flex-end; gap: 4px; height: 24px; margin-left: auto; }

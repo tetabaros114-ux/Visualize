@@ -4,18 +4,20 @@ import { Bell, Toilet, Users } from "@/components/icons";
 import { AlertBanner } from "@/components/org/AlertsPanel";
 import { LevelText, SEP } from "@/components/org/bits";
 import { ConnNote, DeltaPill, DensityChartCard, Kpi, ZoneCard } from "@/components/org/cards";
+import ImpactToday from "@/components/org/Impact";
 import { isActive, useAlertStore } from "@/lib/alerts";
 import { useHistoryEst as useHistory } from "@/lib/estimate";
 import { deltaAgo, seriesOf } from "@/lib/history";
 import { formatDensity, useOrg } from "@/lib/org";
 
 /* Acasă (platforma organizatorului, design v3 al lui Flo): alerta cea mai importantă, trei cifre
-   (alerte active, cea mai aglomerată zonă, coada cea mai lungă), densitatea pe intervale și zonele
+   (alerte active, cea mai aglomerată zonă, coada cea mai lungă), „Impact azi” (components/org/Impact.tsx:
+   alerte rezolvate, oameni la standuri, timpul total la cozi), densitatea pe intervale și zonele
    urmărite. Toate cifrele sunt live, din engine; variațiile și graficul apar când engine-ul are
    istoricul pe minut (/history). */
 
 export default function HomePage() {
-  const { zones } = useOrg(1000);
+  const { zones, latest } = useOrg(1000);
   const { alerts } = useAlertStore();
   const h = useHistory().data;
 
@@ -102,11 +104,12 @@ export default function HomePage() {
           }
         />
       </div>
-      <DensityChartCard zones={zones} i={4} />
+      <ImpactToday latest={latest} i={4} />
+      <DensityChartCard zones={zones} i={5} />
       {tracked.length > 0 && (
         <div className="zones3">
           {tracked.map((z, k) => (
-            <ZoneCard key={z.key} z={z} i={5 + k} />
+            <ZoneCard key={z.key} z={z} i={6 + k} />
           ))}
         </div>
       )}
