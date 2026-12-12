@@ -1,15 +1,18 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { ArrowRight, EyeOff, ShieldCheck, VideoOff } from "@/components/icons";
 import { Features } from "@/components/StartLive";
 import StartScreen from "@/components/StartScreen";
+import MetalSmiley from "@/components/MetalSmiley";
 import { CONTAINER } from "@/components/styles";
 import "./start.css";
 
 /* Pagina de start, în stilul designului v3 al lui Flo (ca platforma): luminoasă, Electric Blue ca singur
    accent. Antetul e transparent, peste petele albastre în mișcare (doar aici, nu și în platformă), cu
-   paginile pe mijloc. Sloganul stă fix în centrul ecranului; dedesubt se vede începutul ecranului cu
-   platforma, live, aplecat spre tine, care se îndreaptă la scroll. Jos: cele 4 funcționalități, cu cifrele
-   de acum. Fără etichete mici deasupra titlurilor. Animațiile și distanțele: app/start.css. */
+   paginile pe mijloc. Sloganul (pe un singur rând, între două fețe metalice din brand) și butoanele stau
+   împreună fix în centrul ecranului; dedesubt se vede începutul ecranului cu platforma, live, aplecat spre
+   tine, care se îndreaptă la scroll. Jos: cele 4 funcționalități, cu cifrele de acum. Fără etichete mici
+   deasupra titlurilor și fără punct după titluri. Animațiile și distanțele: app/start.css. */
 
 const LINKS = [
   { href: "/ops", label: "Festival" },
@@ -24,11 +27,8 @@ const PRIVACY = [
   { Icon: ShieldCheck, text: "Doar cifre pe ecranele publice" },
 ];
 
-/* Sloganul, pe două rânduri; fiecare cuvânt apare pe rând (st-word). */
-const TITLE = [
-  ["Vedem", "ce"],
-  ["nu", "se", "vede."],
-];
+/* Sloganul, pe un singur rând; fiecare cuvânt apare pe rând (st-word). */
+const TITLE = ["Vedem", "ce", "nu", "se", "vede"];
 
 /* Petele albastre: culoarea, mărimea, locul, opacitatea și drumul fiecăreia (procentele sunt din
    înălțimea zonei de sus: titlul pe un ecran întreg + ecranul platformei). */
@@ -79,20 +79,22 @@ export default function StartPage() {
           </div>
         </header>
 
-        {/* Titlul stă exact în centrul ecranului: deasupra lui e un spațiu cât butoanele de dedesubt. */}
-        <section aria-labelledby="titlu" className={`${CONTAINER} flex min-h-[100svh] flex-col items-center justify-center pt-36 text-center sm:pt-20`}>
-          <h1 id="titlu" className="text-48 font-semibold tracking-[-0.045em] text-graphite sm:text-72 lg:text-[96px] lg:leading-[96px]">
-            {TITLE.map((line, l) => (
-              <span key={l} className="block">
-                {line.map((w, i) => (
-                  <span key={w} className="st-word" style={{ "--i": l * 2 + i } as React.CSSProperties}>
+        {/* Titlul și butoanele, împreună, stau exact în centrul ecranului. */}
+        <section aria-labelledby="titlu" className={`${CONTAINER} flex min-h-[100svh] flex-col items-center justify-center text-center`}>
+          <div className="st-title">
+            <MetalSmiley delay={350} />
+            <h1 id="titlu" className="font-semibold text-graphite">
+              {TITLE.map((w, i) => (
+                <Fragment key={w}>
+                  {i > 0 && " "}
+                  <span className="st-word" style={{ "--i": i } as React.CSSProperties}>
                     {w}
-                    {i < line.length - 1 && " "}
                   </span>
-                ))}
-              </span>
-            ))}
-          </h1>
+                </Fragment>
+              ))}
+            </h1>
+            <MetalSmiley delay={520} />
+          </div>
           <div className="st-in mt-8 flex w-full flex-col justify-center gap-4 sm:w-auto sm:flex-row" style={{ "--d": "420ms" } as React.CSSProperties}>
             <Link href="/ops" className="st-btn st-btn-p shine">
               Deschide platforma <ArrowRight size={16} strokeWidth={2} className="st-arrow" />
@@ -112,7 +114,7 @@ export default function StartPage() {
       <div className={`${CONTAINER} flex flex-col gap-8 pb-16`}>
         <section aria-labelledby="functii" className="flex flex-col gap-6">
           <h2 id="functii" className="max-w-[640px] text-balance text-24 font-semibold tracking-[-0.02em] sm:text-32">
-            Ce vede VISUALIZE, acum.
+            Ce vede VISUALIZE, acum
           </h2>
           <Features />
         </section>

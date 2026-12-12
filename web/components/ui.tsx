@@ -143,7 +143,7 @@ export function AnimatedNumber({
     }
     const t0 = performance.now();
     const step = (t: number) => {
-      const k = Math.min(1, (t - t0) / 250);
+      const k = Math.min(1, Math.max(0, (t - t0) / 250)); // ora cadrului poate fi puțin înainte de t0
       const v = k < 1 ? from + (value - from) * (1 - (1 - k) ** 3) : value;
       current.current = v;
       setShown(v);

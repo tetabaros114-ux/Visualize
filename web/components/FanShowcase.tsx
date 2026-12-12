@@ -238,7 +238,7 @@ export default function FanShowcase() {
       <section className={`${CARD_L} flex flex-col gap-6 p-6`} {...anim(0)}>
         <div className="flex flex-col gap-2">
           <p className="text-[13.5px] font-medium text-o-text-2">Widget pentru aplicația festivalului</p>
-          <h2 className="text-balance text-24 font-semibold tracking-[-0.02em]">Cât aștepți și cât de aglomerat e, direct în aplicația festivalului.</h2>
+          <h2 className="text-balance text-24 font-semibold tracking-[-0.02em]">Cât aștepți și cât de aglomerat e, direct în aplicația festivalului</h2>
           <p className="text-pretty text-14 text-o-text-2">
             Fanul nu descarcă nimic în plus: festivalul pune <span className="whitespace-nowrap">widget-ul VISUALIZE</span> în aplicația lui, iar cifrele vin live de la camere.
           </p>
