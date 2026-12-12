@@ -1,0 +1,16 @@
+{
+  "camera_id": "cam_booth_test",
+  "frame_size": [384, 288],
+  "module": "booth",
+  "zones": [
+    { "id": "inside", "type": "inside", "polygon": [[215,86],[330,86],[330,132],[215,132]] },
+    { "id": "front", "type": "front", "polygon": [[54,132],[338,132],[338,153],[54,153]] },
+    { "id": "corridor", "type": "corridor", "polygon": [[15,153],[372,153],[372,190],[15,190]] }
+  ],
+  "lines": [],
+  "params": {
+    "stop_seconds": 4,
+    "enter_seconds": 2,
+    "min_track_seconds": 1
+  }
+}

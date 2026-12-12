@@ -1,0 +1,28 @@
+{
+  "cameras": [
+    {
+      "id": "cam_live",
+      "name": "Scena live (iPhone pe trepied)",
+      "source": 0,
+      "modules": ["toilets", "booth", "safety", "crowd"],
+      "loop": false
+    },
+    {
+      "id": "cam_booth_test",
+      "name": "Stand – test CAVIAR",
+      "source": "data/stand/OneStopMoveEnter1front.mpg",
+      "modules": ["booth"],
+      "loop": true,
+      "credit": "CAVIAR, University of Edinburgh, CC BY-SA"
+    },
+    {
+      "id": "cam_crowd_test",
+      "name": "Camera de deasupra scenei (Shibuya)",
+      "source": "data/linie/shibuya_crossing.webm",
+      "modules": ["crowd"],
+      "loop": true,
+      "start_s": 25,
+      "credit": "Basile Morin, Wikimedia Commons, CC BY-SA 4.0"
+    }
+  ]
+}

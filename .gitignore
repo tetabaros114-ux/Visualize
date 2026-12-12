@@ -1,0 +1,17 @@
+# Clipuri video și modele: NU intră în git (GitHub refuză fișiere > 100 MB)
+data/**/*.mp4
+data/**/*.mpg
+data/**/*.webm
+models/*.pt
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Node / Next.js
+node_modules/
+.next/
+
+# Sistem
+.DS_Store
