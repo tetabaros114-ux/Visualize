@@ -9,8 +9,8 @@ import "./start.css";
 
 /* Pagina de start, în stilul designului v3 al lui Flo (ca platforma): luminoasă, Electric Blue ca singur
    accent. Antetul e transparent, peste petele albastre în mișcare (doar aici, nu și în platformă), cu
-   paginile pe mijloc. Sloganul (pe un singur rând, între două fețe metalice din brand) și butoanele stau
-   împreună fix în centrul ecranului; dedesubt se vede începutul ecranului cu platforma, live, aplecat spre
+   paginile pe mijloc. Două fețe metalice mari din brand ies de după marginile ecranului, în stânga și în
+   dreapta. Sloganul (pe un singur rând) și butoanele stau împreună fix în centrul ecranului; dedesubt se vede începutul ecranului cu platforma, live, aplecat spre
    tine, care se îndreaptă la scroll. Jos: cele 4 funcționalități, cu cifrele de acum. Fără etichete mici
    deasupra titlurilor și fără punct după titluri. Animațiile și distanțele: app/start.css. */
 
@@ -51,6 +51,18 @@ export default function StartPage() {
           ))}
         </div>
 
+        {/* fețele metalice mari din brand, care ies de după marginile ecranului, în stânga și în dreapta */}
+        <div aria-hidden className="st-peek l">
+          <div className="st-bob">
+            <MetalSmiley id="l" />
+          </div>
+        </div>
+        <div aria-hidden className="st-peek r">
+          <div className="st-bob">
+            <MetalSmiley id="r" />
+          </div>
+        </div>
+
         <header className="absolute inset-x-0 top-0 z-10">
           <div className={`${CONTAINER} grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-6`}>
             <Link
@@ -80,21 +92,17 @@ export default function StartPage() {
         </header>
 
         {/* Titlul și butoanele, împreună, stau exact în centrul ecranului. */}
-        <section aria-labelledby="titlu" className={`${CONTAINER} flex min-h-[100svh] flex-col items-center justify-center text-center`}>
-          <div className="st-title">
-            <MetalSmiley delay={350} />
-            <h1 id="titlu" className="font-semibold text-graphite">
-              {TITLE.map((w, i) => (
-                <Fragment key={w}>
-                  {i > 0 && " "}
-                  <span className="st-word" style={{ "--i": i } as React.CSSProperties}>
-                    {w}
-                  </span>
-                </Fragment>
-              ))}
-            </h1>
-            <MetalSmiley delay={520} />
-          </div>
+        <section aria-labelledby="titlu" className={`${CONTAINER} relative z-[1] flex min-h-[100svh] flex-col items-center justify-center text-center`}>
+          <h1 id="titlu" className="st-h1 font-semibold text-graphite">
+            {TITLE.map((w, i) => (
+              <Fragment key={w}>
+                {i > 0 && " "}
+                <span className="st-word" style={{ "--i": i } as React.CSSProperties}>
+                  {w}
+                </span>
+              </Fragment>
+            ))}
+          </h1>
           <div className="st-in mt-8 flex w-full flex-col justify-center gap-4 sm:w-auto sm:flex-row" style={{ "--d": "420ms" } as React.CSSProperties}>
             <Link href="/ops" className="st-btn st-btn-p shine">
               Deschide platforma <ArrowRight size={16} strokeWidth={2} className="st-arrow" />

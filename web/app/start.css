@@ -63,100 +63,111 @@
   to { opacity: 1; transform: none; filter: blur(0); }
 }
 
-/* ---------- rândul cu titlul: fața, sloganul pe un singur rând, fața ----------
-   Mărimea literei crește cu lățimea ecranului (tot rândul încape oricând), iar fețele au mărimea în em. */
-.st-title {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.2em;
-  font-size: clamp(22px, 7vw, 96px);
-}
-.st-title h1 {
-  font-size: 1em;
+/* ---------- sloganul: un singur rând, mărimea crește cu lățimea ecranului (încape oricând) ---------- */
+.st-h1 {
+  font-size: clamp(26px, 9.6vw, 96px);
   line-height: 1.1;
   letter-spacing: -0.045em;
   white-space: nowrap;
 }
 
-/* ---------- fața metalică (components/MetalSmiley.tsx) ----------
-   ochii: se rotesc o dată, departe de locul lor, cât gura sare (0–0,9 s); apoi sar și aterizează în față */
-.st-smile {
-  flex: none;
-  display: block;
-  width: 1.4em;
-  margin-top: 0.06em; /* centrul fețelor = centrul literelor mari, nu al rândului */
+/* ---------- fețele metalice mari (components/MetalSmiley.tsx), care ies de după marginile ecranului ----------
+   --w lățimea, --y înălțimea centrului, --r înclinarea finală, --s partea (-1 stânga, 1 dreapta),
+   --d întârzierea intrării, --cd începutul animației care se repetă. Partea din afara ecranului e tăiată
+   de .st-hero (overflow-x: clip). */
+.st-peek {
+  --w: clamp(190px, min(32vw, 44svh), 500px);
+  position: absolute;
+  top: calc(var(--y) - var(--w) * 0.4);
+  width: var(--w);
+  pointer-events: none;
+  animation: st-peek-in 1300ms var(--d) cubic-bezier(0.25, 0.8, 0.3, 1) both;
+}
+/* stânga sus (deasupra titlului), dreapta jos (sub butoane): rămân în spațiul gol la orice lățime;
+   din fiecare se vede cam trei sferturi */
+.st-peek.l { left: calc(var(--w) * -0.24); --y: 22svh; --r: 14deg; --s: -1; --d: 150ms; --cd: 1250ms; }
+.st-peek.r { right: calc(var(--w) * -0.24); --y: 74svh; --r: -14deg; --s: 1; --d: 320ms; --cd: 1420ms; }
+@media (max-width: 1100px) {
+  .st-peek { --w: clamp(190px, min(28vw, 36svh), 500px); }
+  .st-peek.l { --y: 22svh; }
+  .st-peek.r { --y: 76svh; }
+}
+.st-bob {
   will-change: transform;
-  animation: st-float 7s var(--fl, 2s) ease-in-out infinite both;
+  animation: st-bob 7s ease-in-out infinite;
 }
-.st-smile svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-  animation: st-pop 650ms var(--dl, 0ms) cubic-bezier(0.3, 1.4, 0.5, 1) both;
-}
-.st-smile g { transform-box: fill-box; }
+.st-peek.r .st-bob { animation-delay: -3.5s; }
+.st-face { display: block; width: 100%; height: auto; overflow: visible; }
+.st-face g { transform-box: fill-box; }
 .st-eye { transform-origin: 50% 100%; }
 .st-spin,
 .st-mouth { transform-origin: 50% 50%; }
-.st-eye.l { animation: st-eye-l 1700ms var(--dl, 0ms) both; }
-.st-eye.r { animation: st-eye-r 1700ms var(--dl, 0ms) both; }
-.st-spin.l { animation: st-spin-l 900ms var(--dl, 0ms) cubic-bezier(0.25, 0.7, 0.3, 1) both; }
-.st-spin.r { animation: st-spin-r 900ms var(--dl, 0ms) cubic-bezier(0.25, 0.7, 0.3, 1) both; }
-.st-mouth { animation: st-mouth 1000ms var(--dl, 0ms) both; }
+/* ciclul de 6 s: în primele 1,8 s (30%) ochii se ridică și se rotesc o dată cât gura sare, apoi ochii
+   sar înapoi și refac fața; reflexul trece imediat după */
+.st-eye.l { animation: st-eye-l 6s var(--cd) infinite both; }
+.st-eye.r { animation: st-eye-r 6s var(--cd) infinite both; }
+.st-spin.l { animation: st-spin-l 6s var(--cd) infinite both; }
+.st-spin.r { animation: st-spin-r 6s var(--cd) infinite both; }
+.st-mouth { animation: st-mouth 6s var(--cd) infinite both; }
 .st-glint {
   transform-box: view-box;
-  animation: st-glint 6s calc(var(--dl, 0ms) + 1700ms) cubic-bezier(0.45, 0, 0.2, 1) infinite both;
+  animation: st-glint 6s var(--cd) cubic-bezier(0.45, 0, 0.2, 1) infinite both;
 }
-@keyframes st-pop {
-  from { opacity: 0; transform: scale(0.6); }
-  to { opacity: 1; transform: none; }
+/* intrarea: fața vine din afara ecranului, rotindu-se, trece puțin de locul ei și se așază */
+@keyframes st-peek-in {
+  0% { opacity: 0; transform: translateX(calc(var(--s) * 80%)) rotate(calc(var(--s) * 40deg)); }
+  12% { opacity: 1; }
+  64% { transform: translateX(calc(var(--s) * -6%)) rotate(calc(var(--r) - var(--s) * 7deg)); }
+  82% { transform: translateX(calc(var(--s) * 1.5%)) rotate(calc(var(--r) + var(--s) * 2deg)); }
+  100% { opacity: 1; transform: rotate(var(--r)); }
+}
+@keyframes st-bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-3%) rotate(2deg); }
 }
 @keyframes st-spin-l {
-  from { transform: rotate(-360deg) scale(0.3); }
-  to { transform: none; }
+  0% { transform: none; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+  7% { transform: rotate(-180deg) scale(0.7); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+  15%, 100% { transform: rotate(-360deg); }
 }
 @keyframes st-spin-r {
-  from { transform: rotate(360deg) scale(0.3); }
-  to { transform: none; }
+  0% { transform: none; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+  7% { transform: rotate(180deg) scale(0.7); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+  15%, 100% { transform: rotate(360deg); }
 }
-/* gura cade, se turtește, sare înapoi de câteva ori și se oprește (pornește întoarsă și se face zâmbet) */
+/* gura: se strânge, sare, cade turtită și mai sare de două ori, tot mai puțin */
 @keyframes st-mouth {
-  0% { opacity: 0; transform: translateY(-70px) scale(0.4, -0.4); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
-  20% { opacity: 1; transform: translateY(12px) scale(1.28, 0.62); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-  38% { transform: translateY(-30px) scale(0.9, 1.14); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
-  54% { transform: translateY(6px) scale(1.16, 0.8); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-  68% { transform: translateY(-12px) scale(0.97, 1.06); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
-  80% { transform: translateY(2px) scale(1.06, 0.93); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-  90% { transform: translateY(-3px); animation-timing-function: ease-in; }
-  100% { transform: none; }
+  0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  3.6% { transform: translateY(10px) scale(1.2, 0.75); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  8.4% { transform: translateY(-36px) scale(0.9, 1.15); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  13.2% { transform: translateY(8px) scale(1.18, 0.8); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  17.4% { transform: translateY(-14px) scale(0.96, 1.06); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  21.6% { transform: translateY(3px) scale(1.05, 0.94); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  25.2% { transform: translateY(-3px); animation-timing-function: ease-in; }
+  30%, 100% { transform: none; }
 }
-/* ochii: stau depărtați cât se rotesc, apoi sar în sus și cad pe locul lor, cu turtire la aterizare */
+/* ochii: se ridică și se depărtează, stau acolo cât se rotesc, apoi sar și cad pe locul lor, turtiți */
 @keyframes st-eye-l {
-  0%, 50% { transform: translate(-44px, -72px); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-  62% { transform: translate(-22px, -118px) scale(0.94, 1.08); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
-  76% { transform: translate(0, 6px) scale(1.16, 0.82); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-  86% { transform: translate(0, -16px) scale(0.96, 1.05); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
-  94% { transform: translate(0, 2px) scale(1.03, 0.97); animation-timing-function: ease-out; }
-  100% { transform: none; }
+  0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  5.4%, 15% { transform: translate(-44px, -72px); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  18.6% { transform: translate(-22px, -118px) scale(0.94, 1.08); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  22.8% { transform: translate(0, 6px) scale(1.16, 0.82); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  25.8% { transform: translate(0, -16px) scale(0.96, 1.05); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  28.2% { transform: translate(0, 2px) scale(1.03, 0.97); animation-timing-function: ease-out; }
+  30%, 100% { transform: none; }
 }
 @keyframes st-eye-r {
-  0%, 50% { transform: translate(44px, -72px); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-  62% { transform: translate(22px, -118px) scale(0.94, 1.08); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
-  76% { transform: translate(0, 6px) scale(1.16, 0.82); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
-  86% { transform: translate(0, -16px) scale(0.96, 1.05); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
-  94% { transform: translate(0, 2px) scale(1.03, 0.97); animation-timing-function: ease-out; }
-  100% { transform: none; }
+  0% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  5.4%, 15% { transform: translate(44px, -72px); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  18.6% { transform: translate(22px, -118px) scale(0.94, 1.08); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  22.8% { transform: translate(0, 6px) scale(1.16, 0.82); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  25.8% { transform: translate(0, -16px) scale(0.96, 1.05); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  28.2% { transform: translate(0, 2px) scale(1.03, 0.97); animation-timing-function: ease-out; }
+  30%, 100% { transform: none; }
 }
-/* reflexul care trece peste metal, o dată la 6 s */
 @keyframes st-glint {
-  0% { transform: translateX(-260px); }
-  16%, 100% { transform: translateX(680px); }
-}
-@keyframes st-float {
-  0%, 100% { transform: translateY(0) rotate(-3deg); }
-  50% { transform: translateY(-6%) rotate(3deg); }
+  0%, 31% { transform: translateX(-260px); }
+  47%, 100% { transform: translateX(680px); }
 }
 
 /* ---------- butoanele: se ridică, prind umbră, săgeata pleacă înainte ---------- */
@@ -303,10 +314,11 @@
   .st-btn-p::after,
   .st-btn-p.shine::after,
   .st-btn-p:hover::after,
-  .st-smile,
-  .st-smile svg,
-  .st-smile g,
+  .st-peek,
+  .st-bob,
+  .st-face g,
   .st-glint { animation: none !important; }
+  .st-peek { transform: rotate(var(--r)); }
   .st-tilt { transform: none !important; }
   .st-veil { display: none; }
   .st-btn,
