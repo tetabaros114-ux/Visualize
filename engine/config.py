@@ -17,6 +17,7 @@ CAMERA_DEFAULTS = {
     "imgsz": 960,
     "conf": 0.25,
     "blur_people": False,
+    "blur_sigma": 0.015,    # blur "full": sigma Gaussian, ca fracție din lățimea cadrului
     "stream_width": 1280,   # lățimea fluxului MJPEG
     "jpeg_quality": 75,
     "resize_to": None,      # [w, h]: cadrele se micșorează la rezoluția asta (ex. 4K → 1080p)

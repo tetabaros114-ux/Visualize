@@ -43,17 +43,21 @@ def blur_people(img: np.ndarray, tracks: list[Track]):
             cv2.resize(small, (x2 - x1, y2 - y1), interpolation=cv2.INTER_NEAREST), (0, 0), 3)
 
 
-def blur_frame(img: np.ndarray) -> np.ndarray:
-    """Tot cadrul pixelat: nimeni nu se recunoaște, nici oamenii pe care YOLO i-a ratat."""
+def blur_frame(img: np.ndarray, sigma_frac: float = 0.015) -> np.ndarray:
+    """Tot cadrul cu un Gaussian puternic (sigma = 1,5% din lățime, ~29 px la 1080p): fețele nu se
+    recunosc, nici la oamenii pe care YOLO i-a ratat, dar siluetele se văd sub chenare.
+    Se calculează pe cadrul micșorat de 4 ori (același rezultat vizual, de ~16 ori mai repede)."""
     h, w = img.shape[:2]
-    small = cv2.resize(img, (max(2, w // 24), max(2, h // 24)), interpolation=cv2.INTER_AREA)
-    return cv2.GaussianBlur(cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR), (0, 0), 2)
+    small = cv2.resize(img, (max(2, w // 4), max(2, h // 4)), interpolation=cv2.INTER_AREA)
+    small = cv2.GaussianBlur(small, (0, 0), max(1.0, sigma_frac * w / 4))
+    return cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR)
 
 
-def draw(img: np.ndarray, tracks: list[Track], zones: dict | None, blur, people: int) -> np.ndarray:
+def draw(img: np.ndarray, tracks: list[Track], zones: dict | None, blur, people: int,
+         blur_sigma: float = 0.015) -> np.ndarray:
     """blur: False | True/"boxes" (doar chenarele) | "full" (tot cadrul)."""
     if blur == "full":
-        out = blur_frame(img)
+        out = blur_frame(img, blur_sigma)
     else:
         out = img.copy()
         if blur:
@@ -152,7 +156,7 @@ class CameraPipeline:
             tracks = self.tracker(image, f.gen)
             self.people = len(tracks)
             self.proc_fps = 0.8 * self.proc_fps + 0.2 * (1.0 / dt) if dt < 5 else 0.0
-            out = draw(image, tracks, self.zones, cfg["blur_people"], self.people)
+            out = draw(image, tracks, self.zones, cfg["blur_people"], self.people, cfg["blur_sigma"])
             sw = cfg["stream_width"]
             if sw and out.shape[1] > sw:
                 out = cv2.resize(out, (sw, int(out.shape[0] * sw / out.shape[1])), interpolation=cv2.INTER_AREA)
