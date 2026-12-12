@@ -33,7 +33,7 @@ const WAIT_LONG_MIN = 10;
 const ACC_TEXT = "text-[color-mix(in_oklab,var(--w-accent)_70%,white)]";
 
 /* Suprafețele sunt opace (#232326): aplicația gazdă poate avea textură dedesubt. */
-const SURFACE = "rounded-[20px] border border-hair-d bg-surface";
+const SURFACE = "rounded-2xl border border-hair-d bg-surface";
 
 function waitLevel(min: number | null): Level | null {
   if (min == null) return null;
@@ -111,7 +111,7 @@ function KindIcon({ kind }: { kind?: string | null }) {
 /** Bara cu 3 trepte a aglomerației (liber / aglomerat / foarte aglomerat), în culoarea nivelului. */
 function LevelBar({ level }: { level: CrowdData["level"] | null }) {
   const n = level ? SEVERITY[level] : 0;
-  const fill = level === "red" ? "bg-critical" : level === "yellow" ? "bg-warning" : "bg-good";
+  const fill = level === "red" ? "bg-st-red" : level === "yellow" ? "bg-st-yellow" : "bg-st-green";
   return (
     <div aria-hidden className="grid grid-cols-3 gap-1">
       {[1, 2, 3].map((i) => (
@@ -123,8 +123,10 @@ function LevelBar({ level }: { level: CrowdData["level"] | null }) {
 
 function OfflineNote() {
   return (
-    <p role="status" className="flex items-center gap-2 rounded-2xl bg-warning px-4 py-3 text-14 font-semibold text-graphite">
-      <WifiOff size={16} strokeWidth={2} className="shrink-0" />
+    <p role="status" className="flex items-center gap-3 rounded-2xl border border-hair-d bg-surface-2 px-4 py-3 text-14 font-semibold text-polar">
+      <span className="sq yellow" aria-hidden>
+        <WifiOff size={16} strokeWidth={2} />
+      </span>
       Fără conexiune. Cifrele pot fi vechi.
     </p>
   );

@@ -113,7 +113,7 @@ function Info({ text, label, inCard = false }: { text: string; label: string; in
         <span
           id={id}
           role="note"
-          className={`absolute z-30 rounded-xl bg-graphite p-3 text-left text-14 font-normal normal-case tracking-normal text-polar shadow-[0_4px_12px_rgba(0,0,0,0.12)] motion-safe:animate-fade-in ${
+          className={`absolute z-30 rounded-xl border border-o-line bg-white px-4 py-2 text-left text-[12.5px] leading-[1.45] font-normal normal-case tracking-normal text-o-text-2 shadow-[0_8px_24px_rgba(29,29,31,0.1),0_2px_4px_rgba(29,29,31,0.05)] motion-safe:animate-fade-in ${
             inCard ? "inset-x-4 top-12" : "right-0 top-8 w-64"
           }`}
         >
@@ -147,7 +147,7 @@ function Funnel({ d, stage, setStage }: { d: BoothData; stage: Stage; setStage: 
               onClick={() => setStage(s.key)}
               aria-pressed={on}
               className={`flex w-full flex-col rounded-2xl p-4 text-left transition-colors duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-electric md:p-6 ${
-                on ? "bg-glacier/50" : "hover:bg-black/[0.03]"
+                on ? "bg-o-tint" : "hover:bg-polar"
               }`}
             >
               <span className={`${LABEL} pr-8 text-muted`}>{s.label}</span>
@@ -156,13 +156,15 @@ function Funnel({ d, stage, setStage }: { d: BoothData; stage: Stage; setStage: 
                 {i === 0 ? "toți cei care au trecut" : i === 1 ? `${rates[0]} dintre trecători` : `${rates[1]} dintre cei opriți · ${share}% din total`}
               </span>
               {/* pe telefon: bara orizontală a treptei */}
-              <span className="mt-4 block h-2 w-full overflow-hidden rounded-full bg-black/[0.06] md:hidden">
-                <span className={`block h-full rounded-full transition-[width] duration-300 ease-out ${on ? "bg-graphite" : "bg-graphite/30"}`} style={{ width: `${(v / max) * 100}%` }} />
+              <span className="mt-4 block h-2 w-full overflow-hidden rounded-full bg-o-bar md:hidden">
+                <span className={`block h-full rounded-full transition-[width] duration-300 ease-out ${on ? "bg-electric" : "bg-electric/35"}`} style={{ width: `${(v / max) * 100}%` }} />
               </span>
               {/* pe ecran lat: coloana treptei, aliniată jos */}
               <span aria-hidden className="mt-6 hidden items-end md:flex" style={{ height: BAR_H }}>
                 <span
-                  className={`block w-full rounded-lg transition-[height,background-color] duration-300 ease-out ${on ? "bg-graphite" : "bg-graphite/20"}`}
+                  className={`block w-full rounded-lg border-t-[3px] border-electric transition-[height,background] duration-300 ease-out ${
+                    on ? "bg-[linear-gradient(180deg,var(--electric),rgba(153,231,253,0.55))]" : "bg-o-bar"
+                  }`}
                   style={{ height: h[i] }}
                 />
               </span>
@@ -183,9 +185,9 @@ function Funnel({ d, stage, setStage }: { d: BoothData; stage: Stage; setStage: 
           style={{ left: `calc(${(i + 1) * 33.333}% - ${PAD_MD}px)`, bottom: PAD_MD, width: PAD_MD * 2, height: BAR_H }}
         >
           <svg width={PAD_MD * 2} height={BAR_H} className="block">
-            <path d={`M0,${BAR_H - h[i]} L${PAD_MD * 2},${BAR_H - h[i + 1]} L${PAD_MD * 2},${BAR_H} L0,${BAR_H} Z`} fill="rgb(0 0 0 / 0.05)" />
+            <path d={`M0,${BAR_H - h[i]} L${PAD_MD * 2},${BAR_H - h[i + 1]} L${PAD_MD * 2},${BAR_H} L0,${BAR_H} Z`} fill="rgba(14, 132, 242, 0.06)" />
           </svg>
-          <span className="absolute bottom-2 left-1/2 inline-flex h-7 -translate-x-1/2 items-center rounded-full border border-hair-l bg-white px-2.5 text-14 font-semibold tabular-nums shadow-[0_1px_2px_rgba(0,0,0,0.06)]">
+          <span className="absolute bottom-2 left-1/2 inline-flex h-7 -translate-x-1/2 items-center rounded-full border border-o-line bg-white px-2.5 text-14 font-semibold tabular-nums shadow-[0_1px_2px_rgba(29,29,31,0.04)]">
             {rates[i]}
           </span>
         </div>
@@ -271,7 +273,7 @@ export default function SponsorPage() {
               </div>
               <div className="grid gap-6 md:grid-cols-3">
                 {[0, 1, 2].map((i) => (
-                  <Skeleton key={i} className="h-40 rounded-[20px]" />
+                  <Skeleton key={i} className="h-40 rounded-2xl" />
                 ))}
               </div>
             </div>

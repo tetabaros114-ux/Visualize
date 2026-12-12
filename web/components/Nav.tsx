@@ -22,7 +22,11 @@ export function ConnectionBadge({ dark = false }: { dark?: boolean }) {
       <LiveBadge live dark={dark} label="Live" />
     </span>
   ) : (
-    <span role="status" className="inline-flex h-7 items-center gap-1 rounded-full bg-critical px-2.5 text-14 font-semibold text-graphite">
+    <span
+      role="status"
+      className={`inline-flex h-7 items-center gap-2 rounded-full px-3 text-14 font-semibold ${dark ? "bg-white/[0.08] text-polar" : "bg-black/[0.05] text-graphite"}`}
+    >
+      <i className="sq sm red" aria-hidden />
       <WifiOff size={16} strokeWidth={2} />
       <span className="hidden sm:inline">Fără conexiune</span>
     </span>

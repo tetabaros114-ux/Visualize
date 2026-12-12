@@ -63,6 +63,17 @@
   --color-fg-3: var(--fg-3);
   --color-hair-d: rgb(255 255 255 / 0.08); /* borduri pe graphite */
   --color-hair-l: rgb(0 0 0 / 0.06);       /* borduri pe light */
+  /* stările, în nuanțele stinse din ghidul v3 (doar pentru puncte, cercuri și umpluturi de stare) */
+  --color-st-red: rgb(var(--sr-c));
+  --color-st-yellow: rgb(var(--sy-c));
+  --color-st-green: rgb(var(--sg-c));
+  --color-st-grey: rgb(var(--sx-c));
+  --color-o-line: var(--o-line);
+  --color-o-line-2: var(--o-line-2);
+  --color-o-text-2: var(--o-text-2);
+  --color-o-text-3: var(--o-text-3);
+  --color-o-tint: var(--o-tint);
+  --color-o-bar: var(--o-bar);
 }
 
 /* Scara fixă de mărimi (12/14/16/20/24/32/48/72) + cifrele mari (56/64). Doar două greutăți pe ecran:
@@ -119,4 +130,55 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+}
+
+/* ============ TOKENURILE DESIGNULUI V3 AL LUI FLO (design/flo_v3/), comune tuturor ecranelor ============
+   Carduri albe cu bordura #EAEAEE, raza 16 și umbra fină; Electric Blue singurul accent. Culorile de
+   stare apar DOAR în cercul / punctul de stare (.sq), în nuanțe stinse, mereu lângă un cuvânt;
+   varianta doar cu albastrurile paletei: html[data-status=blue] (din Setări, pe /ops). */
+:root {
+  --o-line: #eaeaee;
+  --o-line-2: #e1e1e6;
+  --o-text-2: #5e5e66;
+  --o-text-3: #9a9aa3;
+  --o-tint: #eef7fb; /* Glacier Blue mai deschis: selecție */
+  --o-bar: #f1f3f6; /* bare inactive */
+  /* stări: nuanțe stinse (RGB pentru fundalul cercului + culoarea semnului) */
+  --sr-c: 214, 104, 107; --sr-g: #b04e52; /* Critic / Foarte aglomerat: roz prăfuit */
+  --sy-c: 214, 162, 58;  --sy-g: #8f6a1e; /* Atenție / Aglomerat: nisip */
+  --sg-c: 76, 160, 112;  --sg-g: #3e7d58; /* Liber / Rezolvat: salvie */
+  --sx-c: 142, 142, 150; --sx-g: #5e5e66; /* Info */
+  --o-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --o-spring: cubic-bezier(0.3, 1.35, 0.5, 1);
+  --o-shadow: 0 1px 2px rgba(29, 29, 31, 0.04);
+  --o-shadow-pop: 0 8px 24px rgba(29, 29, 31, 0.1), 0 2px 4px rgba(29, 29, 31, 0.05);
+}
+html[data-status="blue"] {
+  --sr-c: 14, 132, 242;  --sr-g: #0b64b8;
+  --sy-c: 90, 200, 240;  --sy-g: #1c7fa6;
+  --sg-c: 203, 235, 246; --sg-g: #4f8aa3;
+  --sx-c: 160, 170, 180; --sx-g: #5e6a75;
+}
+html[data-status="blue"] .sq.sm.green { background: #a9d6e8; }
+
+.sq {
+  --c: var(--sr-c); --g: var(--sr-g);
+  position: relative; display: grid; place-items: center; flex: none;
+  width: 32px; height: 32px; border-radius: 50%;
+  color: var(--g); background: rgba(var(--c), 0.14);
+}
+.sq.red { --c: var(--sr-c); --g: var(--sr-g); }
+.sq.yellow { --c: var(--sy-c); --g: var(--sy-g); }
+.sq.green { --c: var(--sg-c); --g: var(--sg-g); }
+.sq.grey { --c: var(--sx-c); --g: var(--sx-g); }
+.sq.lg { width: 40px; height: 40px; }
+.sq.sm { width: 8px; height: 8px; background: rgb(var(--c)); }
+.sq.ping::after {
+  content: ""; position: absolute; inset: -4px; border-radius: 50%;
+  border: 2px solid rgba(var(--c), 0.35); opacity: 0;
+  animation: org-ping 1.6s var(--o-ease) infinite;
+}
+@keyframes org-ping { 0% { transform: scale(0.4); opacity: 0.7; } 100% { transform: scale(1.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .sq.ping::after { animation: none; }
 }

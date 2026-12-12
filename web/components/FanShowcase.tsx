@@ -124,7 +124,7 @@ function FestivalApp() {
             style={{ height: cardH, colorScheme: "normal" }}
           />
 
-          <div className="rounded-[20px] border border-hair-d bg-surface p-4">
+          <div className="rounded-2xl border border-hair-d bg-surface p-4">
             <p className={`${LABEL} text-fg-2`}>Urmează pe Scena mare</p>
             <div className="mt-3 flex items-end justify-between gap-3">
               <div className="min-w-0">
@@ -140,7 +140,7 @@ function FestivalApp() {
               { t: "Harta festivalului", Icon: MapIcon },
               { t: "Programul meu", Icon: Calendar },
             ].map(({ t, Icon }) => (
-              <div key={t} className="rounded-[20px] border border-hair-d bg-surface p-4">
+              <div key={t} className="rounded-2xl border border-hair-d bg-surface p-4">
                 <span className="grid size-10 place-items-center rounded-xl bg-surface-2 text-arctic">
                   <Icon size={20} />
                 </span>

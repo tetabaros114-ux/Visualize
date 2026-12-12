@@ -41,7 +41,7 @@ export default function LivePage() {
       )}
 
       <section className="grid gap-6 md:grid-cols-[1fr_16rem]">
-        <div className="overflow-hidden rounded-[20px] bg-graphite">
+        <div className="overflow-hidden rounded-2xl bg-graphite">
           {/* MJPEG: browserul îl afișează direct într-un <img> */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -53,11 +53,11 @@ export default function LivePage() {
         </div>
 
         <aside className="flex flex-col gap-4">
-          <div className="rounded-[20px] bg-white p-5">
+          <div className="rounded-2xl bg-white p-5">
             <div className="text-sm text-muted">Oameni în cadru</div>
             <div className="text-7xl font-semibold">{status?.people ?? "–"}</div>
           </div>
-          <dl className="grid grid-cols-2 gap-2 rounded-[20px] bg-white p-4 text-sm">
+          <dl className="grid grid-cols-2 gap-2 rounded-2xl bg-white p-4 text-sm">
             <dt className="text-muted">Cameră</dt>
             <dd className="font-mono">{camId}</dd>
             <dt className="text-muted">Cadre/s</dt>

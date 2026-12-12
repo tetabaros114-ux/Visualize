@@ -1,33 +1,8 @@
 /* Platforma organizatorului (design v3 al lui Flo, design/flo_v3/): luminoasă, un singur accent
    (Electric Blue). Stilurile vin din machetele lui Flo (VISUALIZE_organizator_machete_v3.html),
    adaptate: totul e sub `.org`, ca să nu atingă celelalte ecrane, și se adaptează la ecrane mai mici.
-   Culorile de stare apar DOAR în cercul / punctul de stare (.sq), în nuanțe stinse; varianta doar cu
-   albastrurile paletei se alege din Setări (html[data-status=blue]). */
-
-:root {
-  --o-line: #eaeaee;
-  --o-line-2: #e1e1e6;
-  --o-text-2: #5e5e66;
-  --o-text-3: #9a9aa3;
-  --o-tint: #eef7fb; /* Glacier Blue mai deschis: selecție */
-  --o-bar: #f1f3f6; /* bare inactive */
-  /* stări: nuanțe stinse (RGB pentru fundalul cercului + culoarea semnului) */
-  --sr-c: 214, 104, 107; --sr-g: #b04e52; /* Critic / Foarte aglomerat: roz prăfuit */
-  --sy-c: 214, 162, 58;  --sy-g: #8f6a1e; /* Atenție / Aglomerat: nisip */
-  --sg-c: 76, 160, 112;  --sg-g: #3e7d58; /* Liber / Rezolvat: salvie */
-  --sx-c: 142, 142, 150; --sx-g: #5e5e66; /* Info */
-  --o-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --o-spring: cubic-bezier(0.3, 1.35, 0.5, 1);
-  --o-shadow: 0 1px 2px rgba(29, 29, 31, 0.04);
-  --o-shadow-pop: 0 8px 24px rgba(29, 29, 31, 0.1), 0 2px 4px rgba(29, 29, 31, 0.05);
-}
-html[data-status="blue"] {
-  --sr-c: 14, 132, 242;  --sr-g: #0b64b8;
-  --sy-c: 90, 200, 240;  --sy-g: #1c7fa6;
-  --sg-c: 203, 235, 246; --sg-g: #4f8aa3;
-  --sx-c: 160, 170, 180; --sx-g: #5e6a75;
-}
-html[data-status="blue"] .sq.sm.green { background: #a9d6e8; }
+   Tokenurile comune (liniile, umbrele, nuanțele stinse de stare, cercul de stare .sq și varianta
+   html[data-status=blue]) stau în app/globals.css, ca să le folosească toate ecranele. */
 
 /* ============ BAZĂ ============ */
 .org {
@@ -52,24 +27,6 @@ html[data-status="blue"] .sq.sm.green { background: #a9d6e8; }
 .org .fw6 { font-weight: 600; }
 .org .card { background: #fff; border: 1px solid var(--o-line); border-radius: 16px; box-shadow: var(--o-shadow); }
 
-/* ============ CERCUL / PUNCTUL DE STARE (singurul loc cu roșu / galben / verde) ============ */
-.sq {
-  --c: var(--sr-c); --g: var(--sr-g);
-  position: relative; display: grid; place-items: center; flex: none;
-  width: 32px; height: 32px; border-radius: 50%;
-  color: var(--g); background: rgba(var(--c), 0.14);
-}
-.sq.red { --c: var(--sr-c); --g: var(--sr-g); }
-.sq.yellow { --c: var(--sy-c); --g: var(--sy-g); }
-.sq.green { --c: var(--sg-c); --g: var(--sg-g); }
-.sq.grey { --c: var(--sx-c); --g: var(--sx-g); }
-.sq.lg { width: 40px; height: 40px; }
-.sq.sm { width: 8px; height: 8px; background: rgb(var(--c)); }
-.sq.ping::after {
-  content: ""; position: absolute; inset: -4px; border-radius: 50%;
-  border: 2px solid rgba(var(--c), 0.35); opacity: 0;
-  animation: org-ping 1.6s var(--o-ease) infinite;
-}
 .org .lv { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 12.5px; white-space: nowrap; color: var(--graphite); }
 .org .lvt { display: inline-flex; align-items: center; gap: 8px; }
 
@@ -180,7 +137,6 @@ html[data-status="blue"] .sq.sm.green { background: #a9d6e8; }
 }
 .org .live.off .ldot { background: var(--o-text-3); }
 .org .live.off .ldot::after { display: none; }
-@keyframes org-ping { 0% { transform: scale(0.4); opacity: 0.7; } 100% { transform: scale(1.4); opacity: 0; } }
 .org .pbtn {
   display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border: 1px solid var(--o-line);
   border-radius: 8px; background: #fff; font-weight: 500; font-size: 13px; white-space: nowrap;

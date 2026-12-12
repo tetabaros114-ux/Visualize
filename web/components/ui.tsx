@@ -1,15 +1,14 @@
 "use client";
 
-/* Setul de bază al redesign-ului (12 dec): direcția „produs comercial” aplicată pe identitatea lui Flo.
-   - Scara de text: text-12/14/16/20/24/32/48/72; cifrele mari 56–72, weight 600, tabular-nums.
-   - Doar două greutăți: font-normal (400) și font-semibold (600).
-   - Grila de 8: spații de 8/16/24/32/48/64; între blocuri 24–32.
-   - Carduri cu raze de 16–20, butoane cu raza de 12. Electric Blue doar pentru acțiunea principală și LIVE.
-   - Culorile de stare doar pentru stări, mereu cu iconiță și cuvânt (StatusPill).
-   - Mișcare discretă (200–300 ms, ease-out), oprită la prefers-reduced-motion. */
+/* Setul de bază al tuturor ecranelor, pe tokenurile designului v3 al lui Flo (design/flo_v3/):
+   - Scara de text: text-12/14/16/20/24/32/48/72; cifrele mari weight 600, tabular-nums.
+   - Grila de 4/8: spații de 4/8/16/24/32/48/64; între blocuri 16–24.
+   - Carduri cu raza 16 (bordura #EAEAEE, umbră fină), butoane cu raza 8. Electric Blue singurul accent.
+   - Culorile de stare DOAR în punctul / cercul de stare (.sq, nuanțe stinse), mereu lângă cuvânt.
+   - Mișcare discretă, oprită la prefers-reduced-motion. */
 
 import { useEffect, useRef, useState } from "react";
-import { Check, CircleAlert, Minus, TriangleAlert, WifiOff, type Icon } from "@/components/icons";
+import { Minus, WifiOff } from "@/components/icons";
 import { LABEL } from "@/components/styles";
 
 /* Clasele (butoane, carduri, etichete) stau în components/styles.ts: fără "use client", ca să le poată
@@ -19,19 +18,19 @@ export * from "@/components/styles";
 /* ---------- stări ---------- */
 
 export type Tone = "good" | "warning" | "critical" | "info";
-const TONE_BG: Record<Tone, string> = { good: "bg-good", warning: "bg-warning", critical: "bg-critical", info: "bg-info" };
-const TONE_ICON: Record<Tone, Icon> = { good: Check, warning: CircleAlert, critical: TriangleAlert, info: Minus };
+/** Tonul stării → punctul de stare (.sq, nuanțele stinse din ghidul v3). */
+export const TONE_DOT: Record<Tone, "green" | "yellow" | "red" | "grey"> = { good: "green", warning: "yellow", critical: "red", info: "grey" };
 
-/** Eticheta de stare: fundalul în culoarea stării, iconiță + cuvânt, text graphite (merge pe light și pe dark). */
+/** Eticheta de stare: punctul de stare (singurul loc cu culoare) + cuvântul, pe un fundal neutru care
+ *  se potrivește singur pe light și pe dark (din culoarea textului). */
 export function StatusPill({ tone, label, size = "md" }: { tone: Tone; label: string; size?: "sm" | "md" }) {
-  const I = TONE_ICON[tone];
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1 rounded-full font-semibold text-graphite ${TONE_BG[tone]} ${
-        size === "sm" ? "h-6 px-2 text-12" : "h-7 px-2.5 text-14"
+      className={`inline-flex shrink-0 items-center gap-2 rounded-full bg-[color-mix(in_srgb,currentColor_7%,transparent)] font-semibold ${
+        size === "sm" ? "h-6 px-2.5 text-12" : "h-7 px-3 text-14"
       }`}
     >
-      <I size={size === "sm" ? 14 : 16} strokeWidth={2} />
+      <i className={`sq sm ${TONE_DOT[tone]}`} aria-hidden />
       {label}
     </span>
   );
@@ -86,8 +85,8 @@ export function Loading({ text = "Se conectează la sistem…", dark = false }: 
 export function ConnectionError({ dark = false, text = "Reîncercăm automat. Datele apar imediat ce sistemul răspunde." }: { dark?: boolean; text?: string }) {
   return (
     <div role="alert" className="flex items-start gap-4">
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-critical text-graphite">
-        <WifiOff size={20} />
+      <span className="sq red lg">
+        <WifiOff size={18} strokeWidth={2} />
       </span>
       <div>
         <p className={`text-16 font-semibold ${dark ? "text-polar" : "text-graphite"}`}>Fără conexiune la sistem</p>
