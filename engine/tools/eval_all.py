@@ -686,7 +686,202 @@ class FallNo(Fall):
                "sprijiniți în mâini. VISUALIZE nu trebuie să dea nicio alertă.")
 
 
-CASES: list[type[Case]] = [QueueFew, QueueMany, Booth, Restricted, FallYes, FallNo]
+class Surge(Case):
+    id, case, camera_id = "crowd_surge", 7, "cam_surge"
+    title = "Val în mulțime, în fața scenei"
+    summary = ("Public foarte strâns în fața scenei, peste 6 oameni pe metru pătrat. Din stânga-spate pornește un val "
+               "care îi împinge pe oameni spre față-dreapta. VISUALIZE măsoară densitatea pe jumătatea din față și pe cea "
+               "din spate și dă alertă când mulțimea începe să se miște brusc, toată în aceeași direcție.")
+    note = ("În mulțimea atât de deasă se văd doar capete și umeri: YOLO numără o parte din oameni, deci densitatea e "
+            "„cel puțin”. Valul se vede din mișcarea imaginii (flux optic), nu din numărătoare.")
+    ZONES = {"front_half": ("față", "people_front_half_30m2", "density_front_half_30m2_per_m2"),
+             "back_half": ("spate", "people_back_half_30m2", "density_back_half_30m2_per_m2")}
+    WAVE = (6.0, 11.0)     # s în adevăr: valul traversează zona (CITESTE.txt)
+    QUIET = 5.0            # până aici nu are voie nicio alertă
+    CALM = 5.5             # partea calmă pe care se calibrează pragul
+
+    def load_truth(self):
+        rows = list(csv.DictReader(open(self.dir / "count_per_frame.csv")))
+        self.count = {zid: {int(r["frame"]): int(r[c]) for r in rows} for zid, (_n, c, _d) in self.ZONES.items()}
+        self.dens = {zid: {int(r["frame"]): float(r[d]) for r in rows} for zid, (_n, _c, d) in self.ZONES.items()}
+        self.all = {int(r["frame"]): int(r["people_in_measured_area_60m2"]) for r in rows}
+        self.t_motion = self.truth_motion()
+        self.rows: list[dict] = []
+        self.alerts: list[dict] = []
+        self.feature_on = False
+        self.thr = None
+        self._active: set[str] = set()
+
+    def truth_motion(self) -> dict:
+        """Mișcarea reală a oamenilor din fiecare jumătate, pe cadru: media vitezelor picioarelor (m/s pe sol,
+        x = spre dreapta, y = spre scenă), din ground_truth_per_frame.json. Fișierul are 25 MB și nu intră în
+        git, deci rezultatul (mic) se păstrează în truth_motion.json, lângă el."""
+        small = self.dir / "truth_motion.json"
+        big = self.dir / "ground_truth_per_frame.json"
+        if not big.exists():
+            return {k: {int(f): v for f, v in d.items()} for k, d in json.loads(small.read_text())["zones"].items()}
+        z = json.load(open(self.dir / "zones.json"))
+        ma = z["measured_area"]
+        H, _ = cv2.findHomography(np.float32(ma["image_px"]), np.float32(ma["world_xy_m"]))
+        ymid = z["front_half"]["world_xy_m"][0][1]
+        frames = json.load(open(big))["frames"]
+        pos = []
+        for fr in frames:
+            ids = [p[0] for p in fr["people"]]
+            if ids:
+                w = cv2.perspectiveTransform(np.float32([[p[5], p[6]] for p in fr["people"]]).reshape(-1, 1, 2), H).reshape(-1, 2)
+            else:
+                w = np.zeros((0, 2))
+            pos.append({i: (float(a), float(b), bool(p[7])) for i, (a, b), p in zip(ids, w, fr["people"])})
+        out = {zid: {} for zid in self.ZONES}
+        lag = 2   # ca engine-ul: un cadru din două
+        for k in range(lag, len(frames)):
+            now, before = pos[k], pos[k - lag]
+            acc = {zid: [] for zid in self.ZONES}
+            for pid, (x, y, inside) in now.items():
+                if inside and pid in before:
+                    acc["front_half" if y >= ymid else "back_half"].append(
+                        ((x - before[pid][0]) * SCENE_FPS / lag, (y - before[pid][1]) * SCENE_FPS / lag))
+            for zid, v in acc.items():
+                a = np.array(v) if v else np.zeros((1, 2))
+                out[zid][frames[k]["frame"]] = [round(float(a[:, 0].mean()), 4), round(float(a[:, 1].mean()), 4), len(v)]
+        small.write_text(json.dumps({"note": "media vitezelor picioarelor oamenilor din zonă, pe cadru: [spre dreapta m/s, "
+                                             "spre scenă m/s, câți oameni]; calculat de engine/tools/eval_all.py din "
+                                             "ground_truth_per_frame.json", "zones": out}) + "\n")
+        return out
+
+    def truth_vec(self, zid: str, f0: int, f1: int):
+        """Media mișcării reale între două cadre: (viteză m/s, direcție în grade: 0 = dreapta, 90 = spre scenă)."""
+        v = [self.t_motion[zid][f][:2] for f in range(max(3, f0), f1 + 1) if f in self.t_motion[zid]]
+        if not v:
+            return None, None
+        mx, my = float(np.mean([a for a, _ in v])), float(np.mean([b for _, b in v]))
+        return round(float(np.hypot(mx, my)), 3), int(round(np.degrees(np.arctan2(my, mx)) % 360))
+
+    def on_frame(self, frame, t, ft, proc):
+        m = self.module(proc, "crowd")
+        self.feature_on = bool(m.params.get("surge_detect"))
+        self.thr = float(m.params["surge_speed"])
+        self.dir_name = m._dir_name
+        row = {"frame": frame}
+        for zid in self.ZONES:
+            st = m.state[zid]
+            d, mo = st["data"] or {}, st["motion"]
+            row[zid] = {"now": st["now"], "people": d.get("people"), "density": d.get("density"), "level": d.get("level"),
+                        "speed": None if mo is None else round(mo["speed"], 3),
+                        "coherence": None if mo is None else round(mo["coherence"], 2),
+                        "deg": None if mo is None else int(round(mo["deg"])), "surge": st["surge"] is not None}
+            if st["surge"] is not None and zid not in self._active:
+                self.alerts.append({"frame": frame, "time_s": sec_of(frame), "zone_id": zid,
+                                    "direction_deg": int(round(st["surge"]["deg"])), "direction": m._dir_name(st["surge"]["deg"]),
+                                    "speed": round(mo["speed"], 3), "since_s": round(st["surge"]["since"], 2)})
+                self.banner(frame, f"ALERTA: VAL IN MULTIME ({self.ZONES[zid][0]})".replace("ț", "t").replace("ă", "a"), CORAL, 60)
+            (self._active.add if st["surge"] is not None else self._active.discard)(zid)
+        self.rows.append(row)
+
+    def hud(self, frame):
+        r = self.rows[-1]
+        f, b = r["front_half"], r["back_half"]
+
+        def dens(v):
+            return "-" if v is None else f"{v:.1f}"
+        sp = max((x["speed"] or 0.0) for x in (f, b))
+        return [f"ADEVAR  fata {self.count['front_half'].get(frame, 0)} oameni, {self.dens['front_half'].get(frame, 0):.1f}/m2 | "
+                f"spate {self.count['back_half'].get(frame, 0)} oameni, {self.dens['back_half'].get(frame, 0):.1f}/m2",
+                f"ENGINE  fata cel putin {f['now']}, {dens(f['density'])}/m2 | spate cel putin {b['now']}, {dens(b['density'])}/m2"
+                f" | miscare comuna {sp:.2f} m/s" + (f" (prag {self.thr:.2f})" if self.feature_on else "")]
+
+    def evaluate(self, r):
+        rows = self.rows
+        last = rows[-1]["frame"]
+        zones, over_total, seen_e, seen_t = {}, 0, 0.0, 0.0
+        for zid, (name, _c, _d) in self.ZONES.items():
+            use = [x for x in rows if x[zid]["people"] is not None]
+            e_people = float(np.mean([x[zid]["people"] for x in use]))
+            t_people = float(np.mean([self.count[zid][x["frame"]] for x in use]))
+            e_dens = float(np.mean([x[zid]["density"] for x in use]))
+            t_dens = float(np.mean([self.dens[zid][x["frame"]] for x in use]))
+            over = sum(1 for x in use if x[zid]["people"] > self.count[zid][x["frame"]])
+            calm = [x[zid]["speed"] for x in rows if sec_of(x["frame"]) <= self.CALM and x[zid]["speed"] is not None]
+            wave = [x[zid]["speed"] for x in rows if self.WAVE[0] <= sec_of(x["frame"]) <= self.WAVE[1] and x[zid]["speed"] is not None]
+            zones[zid] = {
+                "name": name, "people_truth_mean": round(t_people, 1), "people_engine_mean": round(e_people, 1),
+                "seen_pct": round(100 * e_people / t_people) if t_people else None,
+                "density_truth_mean": round(t_dens, 2), "density_engine_mean": round(e_dens, 2),
+                "density_truth_max": max(self.dens[zid][x["frame"]] for x in use),
+                "density_engine_max": max(x[zid]["density"] for x in use),
+                "samples_over_truth": over, "samples": len(use),
+                "calm_max_speed": round(max(calm), 3) if calm else None,
+                "wave_max_speed": round(max(wave), 3) if wave else None,
+            }
+            over_total += over
+            seen_e += e_people
+            seen_t += t_people
+        calm_max = max((z["calm_max_speed"] or 0.0) for z in zones.values())
+        quiet = [a for a in self.alerts if a["time_s"] <= self.QUIET]
+        in_wave = [a for a in self.alerts if self.WAVE[0] <= a["time_s"] <= self.WAVE[1]]
+        other = [a for a in self.alerts if a not in quiet and a not in in_wave]
+        for a in self.alerts:   # direcția reală a oamenilor din zonă, în secunda de dinaintea alertei
+            sp, deg = self.truth_vec(a["zone_id"], a["frame"] - 24, a["frame"])
+            a["truth_speed"], a["truth_direction_deg"] = sp, deg
+            a["truth_direction"] = None if deg is None else self.dir_name(deg)
+            a["direction_error_deg"] = None if deg is None else int(abs((a["direction_deg"] - deg + 180) % 360 - 180))
+        wave_dir = {zid: self.truth_vec(zid, frame_of(self.WAVE[0]), min(last, frame_of(self.WAVE[1]))) for zid in self.ZONES}
+        truth = {"measured_area_m2": 60.0, "halves_m2": 30.0,
+                 "people_in_area_first": self.all[1], "people_in_area_max": max(self.all.values()),
+                 "density_first": {zid: self.dens[zid][1] for zid in self.ZONES},
+                 "density_max": {zid: max(self.dens[zid].values()) for zid in self.ZONES},
+                 "wave_s": list(self.WAVE), "quiet_until_s": self.QUIET,
+                 "wave_motion": {zid: {"speed": v[0], "direction_deg": v[1],
+                                       "direction": None if v[1] is None else self.dir_name(v[1])} for zid, v in wave_dir.items()},
+                 "clip_covered_s": sec_of(last)}
+        engine = {"active": self.feature_on, "threshold_speed": self.thr, "calm_max_speed": round(calm_max, 3),
+                  "threshold_over_calm": round(self.thr / calm_max, 2) if calm_max else None,
+                  "alerts": self.alerts, "zones": zones,
+                  "events": sum(1 for e in r["events"] if e["type"] == "alert")}
+        diff = {"alerts_in_quiet_part": len(quiet), "alerts_in_wave": len(in_wave), "alerts_after_wave": len(other),
+                "first_alert_s": self.alerts[0]["time_s"] if self.alerts else None,
+                "first_alert_after_wave_start_s": round(self.alerts[0]["time_s"] - self.WAVE[0], 2) if self.alerts else None,
+                "people_seen_pct": round(100 * seen_e / seen_t) if seen_t else None,
+                "samples_over_truth": over_total}
+        ok = self.feature_on and bool(in_wave) and not quiet
+        first = in_wave[0] if in_wave else None
+        f, b = zones["front_half"], zones["back_half"]
+        outputs = [{"label": "densitate în față", "value": f["density_engine_max"], "unit": "/m²", "at_least": True},
+                   {"label": "densitate în spate", "value": b["density_engine_max"], "unit": "/m²", "at_least": True}]
+        if self.feature_on:
+            outputs += [{"label": "alertă de val la", "value": first["time_s"] if first else None, "unit": "s"},
+                        {"label": "direcția valului", "value": first["direction"] if first else None}]
+        accuracy = [{"label": "oameni văzuți în față (în medie)", "engine": round(f["people_engine_mean"]), "truth": round(f["people_truth_mean"])},
+                    {"label": "oameni văzuți în spate (în medie)", "engine": round(b["people_engine_mean"]), "truth": round(b["people_truth_mean"])},
+                    {"label": "momente cu mai mulți oameni numărați decât sunt", "value": over_total}]
+        result = "funcția e oprită"
+        if self.feature_on:
+            accuracy += [{"label": "alerte în partea calmă (0–5 s)", "value": len(quiet)},
+                         {"label": "alertă în timpul valului (6–11 s)", "engine": 1 if in_wave else 0, "truth": 1}]
+            if first and first["direction_error_deg"] is not None:
+                accuracy.append({"label": "direcția valului (grade)", "engine": first["direction_deg"], "truth": first["truth_direction_deg"]})
+            result = (f"alertă la {first['time_s']:.1f} s, spre {first['direction']}" if first else "nicio alertă în timpul valului") \
+                + f"; {len(quiet)} alerte între 0 și 5 s"
+        features = [{"id": "surge", "label": "Alertă „val în mulțime”", "active": self.feature_on, "passed": ok,
+                     "target": "alertă între 6 și 11 s, nimic între 0 și 5 s", "result": result},
+                    {"id": "density_halves", "label": "Densitate pe jumătăți (față / spate)", "active": True,
+                     "passed": over_total == 0, "target": "„cel puțin”: niciodată peste adevăr",
+                     "result": f"vede {diff['people_seen_pct']}% din oameni; {over_total} momente peste adevăr"}]
+        pts = []
+        for x in rows[::6]:
+            fr = x["frame"]
+            sp = [x[zid]["speed"] for zid in self.ZONES if x[zid]["speed"] is not None]
+            pts.append([sec_of(fr), self.dens["front_half"][fr], x["front_half"]["density"], self.dens["back_half"][fr],
+                        x["back_half"]["density"], max(sp) if sp else None])
+        return {"truth": truth, "engine": engine, "diff": diff, "outputs": outputs, "accuracy": accuracy,
+                "features": features, "passed": ok,
+                "series": {"label": "densitate (oameni/m²) și mișcarea comună (m/s)",
+                           "columns": ["time_s", "truth_front", "engine_front", "truth_back", "engine_back", "motion_speed"],
+                           "points": pts}}
+
+
+CASES: list[type[Case]] = [QueueFew, QueueMany, Booth, Restricted, FallYes, FallNo, Surge]
 PARAM_OVER: dict = {}   # --param cheie=valoare: params de zonă suprascriși doar pentru rularea asta (funcții în probă)
 
 
@@ -798,6 +993,7 @@ def main():
     ap.add_argument("--param", action="append", default=[], metavar="cheie=valoare",
                     help="suprascrie un param de zonă doar pentru rularea asta (de ex. --param count_abandon=true)")
     ap.add_argument("--out", help="alt folder pentru JSON-uri (probe), în loc de data/evals")
+    ap.add_argument("--source", help="alt clip pentru scenariile cerute (probe pe un clip parțial); cu --out și --no-video")
     a = ap.parse_args()
     for kv in a.param:
         k, v = kv.split("=", 1)
@@ -813,6 +1009,8 @@ def main():
         if sid not in by_id:
             print(f"{sid}: scenariu necunoscut ({', '.join(by_id)})")
             continue
+        if a.source:
+            by_id[sid].cfg_over = {**(by_id[sid].cfg_over or {}), "source": a.source}
         run_case(by_id[sid], video=not a.no_video)
     cases = write_index()
     print(f"index: {EVALS / 'index.json'} ({len(cases)} scenarii)")

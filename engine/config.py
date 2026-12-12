@@ -27,6 +27,7 @@ CAMERA_DEFAULTS = {
     "tile_overlap": 0.2,        # cât se suprapun bucățile vecine (fracție din latura bucății)
     "tile_full_frame": True,    # plus o trecere pe cadrul întreg (oamenii mari, tăiați de marginile bucăților)
     "tile_min_width": 1280,     # sub lățimea asta cadrul nu se mai împarte („tiling pe cadre mari”)
+    "tile_roi": None,           # [x1, y1, x2, y2] ca fracții din cadru: bucățile se taie doar de acolo (zona de mulțime)
     "detect_every": 1,          # detectorul pe bucăți rulează o dată la atâtea cadre procesate (fluxul rămâne fluid)
     "stream_width": 1280,   # lățimea fluxului MJPEG
     "jpeg_quality": 75,

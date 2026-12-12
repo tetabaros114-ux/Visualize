@@ -36,9 +36,10 @@ KINDS = {
     "restricted": ("critical", "Zonă interzisă"),
     "crowd": ("warning", "Densitate periculoasă"),
     "agitation": ("warning", "Agitație"),
+    "surge": ("critical", "Val în mulțime"),
     "camera_down": ("info", "Cameră oprită"),
 }
-ZONE_KINDS = {"restricted"}   # tipuri cu o singură alertă deschisă pe zonă (nu una pe om)
+ZONE_KINDS = {"restricted", "surge"}   # tipuri cu o singură alertă deschisă pe zonă (nu una pe om / pe val)
 MERGE_S = 60.0      # aceeași cheie, retrimisă în atâtea secunde = același incident
 ONGOING_S = 10.0    # „în desfășurare” = ultima trimitere e mai nouă de atât și nu a venit `ended`
 UPDATE_EVERY_S = 1.0  # cât de des anunțăm pe /ws actualizările de durată ale aceleiași alerte

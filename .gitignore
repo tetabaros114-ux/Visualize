@@ -48,3 +48,8 @@ web/out-replay/
 web/public/clips/
 web/public/live.json
 .live/
+
+# Adevărul pe cadru al clipului crowd_surge are 25 MB (peste 1000 de oameni × 480 de cadre): rămâne local.
+# În git intră count_per_frame.csv, zones.json și truth_motion.json (mișcarea medie pe cadru, calculată din el
+# de engine/tools/eval_all.py).
+data/sintetic/crowd_surge/ground_truth_per_frame.json

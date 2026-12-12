@@ -1,0 +1,43 @@
+CROWD_SURGE - public foarte strans, cu un val brusc (surge)
+20 s, 24 fps, cadrele 1-480, 1920x1080. Aceeasi camera "cam_stage" si aceeasi zona 10 x 6 m ca in crowd_low.
+
+CUM RANDEZI
+- Blender 5.3 sau mai nou (blender.org).
+- Windows: dublu-click pe render_windows.bat  |  Mac/Linux: ./render_mac_linux.sh
+- Iese crowd_surge.mp4 langa proiect. Poti opri si porni din nou; continua de unde a ramas.
+
+ZONE (nerandate, colectia "ZONES (not rendered)"; coordonate in zones.json)
+- zona masurata 10 x 6 m, jumatatea din fata (3 m spre scena) si cea din spate.
+
+CE SE INTAMPLA (masurat pe animatie, count_per_frame.csv)
+  timp   in zona   densitate   fata     spate
+   0 s     372      6,2/m2     6,9/m2   5,5/m2    strans, calm: se leagana, ridica telefoanele
+   6 s     372      6,2/m2                        incepe valul din stanga-spate
+   8 s     408      6,8/m2     7,8/m2   5,8/m2
+  10 s     425      7,1/m2     8,4/m2   5,8/m2    valul impinge spre fata-dreapta (compresie in fata)
+  11 s     414      6,9/m2     8,7/m2   5,1/m2    valul a traversat toata zona (6 -> 11 s)
+  13 s     384      6,4/m2     7,9/m2   4,9/m2    oamenii se impotrivesc, isi desfac bratele, se departeaza
+  15 s     374      6,2/m2     7,8/m2   4,6/m2
+  17 s     335      5,6/m2     7,1/m2   4,1/m2    se linistesc, se dau inapoi
+  20 s     279      4,65/m2    5,1/m2   4,2/m2
+- 6-11 s: fiecare om e lovit de val cand ajunge frontul la el (din stanga-spate spre dreapta-fata, ~5 s
+  peste toata zona): face cativa pasi impiedicati in fata si in lateral (~1 m), se apuca de umerii celui
+  din fata, se apleaca, intoarce capul. Langa gard nu mai poate merge in fata, deci e impins in lateral.
+- 11-15 s: bratele desfacute ca sa-si faca loc, pasi rapizi in directii diferite, departe de coltul
+  strivit din fata-dreapta; cei din fata zonei se dau putin inapoi.
+- 15-20 s: oamenii fac pasi inapoi (cu fata la scena), iar cei din spate se intorc si pleaca normal
+  spre spate, peste latura din spate a zonei si mai departe; zona se elibereaza la ~4,6/m2.
+- Nimeni nu cade, nimeni nu se bate, nicio lumina nu se schimba (lumina publicului e constanta).
+
+FISIERE PENTRU VERIFICARE
+- count_per_frame.csv: pe cadru, oameni in zona si in fiecare jumatate + densitati.
+- ground_truth_per_frame.json: pe cadru, fiecare om vizibil: [id, bbox x0 y0 x1 y1, picioare x y, in zona].
+
+NOTE / ABATERI
+- Pornim de la ~372 de oameni (6,2/m2, fata ~7/m2), ca la finalul crowd_rising.
+- In timpul valului densitatea creste temporar (pana la ~7/m2 in zona si ~8,5/m2 in fata), pentru ca
+  valul ii impinge pe cei din spate in zona si pe toti spre gard - asa arata o compresie reala.
+- Fetele nu au expresii (personajele nu au mimica); surpriza/ingrijorarea se vad din miscarile
+  capului si ale bratelor.
+- Picioarele si corpul sunt sincronizate cu o toleranta de pana la ~1 s in timpul valului (la ~1200 de
+  oameni, fiecare personaj de baza e folosit de mai multe ori); in multimea densa abia se observa.

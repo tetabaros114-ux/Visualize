@@ -101,7 +101,7 @@ class TiledPersonDetector:
     singur lot. Fără ID-uri (în mulțimea deasă track-urile nu țin): întoarce `Track(None, …)`."""
 
     def __init__(self, model="yolo26s.pt", imgsz=960, conf=0.25, tiles=(2, 2), overlap=0.2, full_frame=True,
-                 min_width=0):
+                 min_width=0, roi=None):
         self.model = YOLO(str(MODELS / model))
         self.imgsz = imgsz
         self.conf = conf
@@ -109,6 +109,9 @@ class TiledPersonDetector:
         self.overlap = float(overlap)
         self.full_frame = bool(full_frame)
         self.min_width = int(min_width)  # cadrele mai înguste nu se împart
+        # (x1, y1, x2, y2) ca fracții din cadru: bucățile se taie doar din dreptunghiul ăsta (unde e zona
+        # de mulțime), deci aceleași `cols × rows` bucăți măresc mai mult oamenii care contează
+        self.roi = tuple(float(v) for v in roi) if roi else None
 
     def _tiles(self, w: int, h: int) -> list[tuple[int, int, int, int]]:
         """Bucățile (x1, y1, x2, y2): fiecare cu `overlap` din latura ei peste vecină."""
@@ -123,7 +126,13 @@ class TiledPersonDetector:
         if w < self.min_width or self.cols * self.rows <= 1:
             regions = [(0, 0, w, h)]
         else:
-            regions = ([(0, 0, w, h)] if self.full_frame else []) + self._tiles(w, h)
+            if self.roi:
+                rx1, ry1 = int(self.roi[0] * w), int(self.roi[1] * h)
+                rx2, ry2 = int(round(self.roi[2] * w)), int(round(self.roi[3] * h))
+                tiles = [(x1 + rx1, y1 + ry1, x2 + rx1, y2 + ry1) for x1, y1, x2, y2 in self._tiles(rx2 - rx1, ry2 - ry1)]
+            else:
+                tiles = self._tiles(w, h)
+            regions = ([(0, 0, w, h)] if self.full_frame else []) + tiles
         crops = [image[y1:y2, x1:x2] for x1, y1, x2, y2 in regions]
         with _INFER_LOCK:
             results = self.model.predict(crops, classes=[0], conf=self.conf, imgsz=self.imgsz,

@@ -1,0 +1,101 @@
+{
+ "camera": {
+  "location_m": [
+   4.0,
+   55.9,
+   6.0
+  ],
+  "tilt_down_deg": 35.0,
+  "focal_mm_fullframe": 24.0,
+  "resolution": [
+   1920,
+   1080
+  ],
+  "fps": 24,
+  "looking": "+Y (towards the stage, centred on the stage axis x = 4 m)"
+ },
+ "measured_area": {
+  "size_m": [
+   10.0,
+   6.0
+  ],
+  "area_m2": 60.0,
+  "world_xy_m": [
+   [
+    -1.0,
+    63.900000000000006
+   ],
+   [
+    9.0,
+    63.900000000000006
+   ],
+   [
+    9.0,
+    69.9
+   ],
+   [
+    -1.0,
+    69.9
+   ]
+  ],
+  "image_px": [
+   [
+    319.7,
+    581.8
+   ],
+   [
+    1600.3,
+    581.8
+   ],
+   [
+    1389.3,
+    272.6
+   ],
+   [
+    530.7,
+    272.6
+   ]
+  ],
+  "landmarks": "front edge 0.6 m behind the stage crowd barrier (y = 70.5), centred on the stage axis"
+ },
+ "front_half": {
+  "world_xy_m": [
+   [
+    -1.0,
+    66.9
+   ],
+   [
+    9.0,
+    66.9
+   ],
+   [
+    9.0,
+    69.9
+   ],
+   [
+    -1.0,
+    69.9
+   ]
+  ]
+ },
+ "back_half": {
+  "world_xy_m": [
+   [
+    -1.0,
+    63.900000000000006
+   ],
+   [
+    9.0,
+    63.900000000000006
+   ],
+   [
+    9.0,
+    66.9
+   ],
+   [
+    -1.0,
+    66.9
+   ]
+  ]
+ }
+}

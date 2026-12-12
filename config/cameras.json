@@ -120,6 +120,36 @@
       "_doc": "Aceeași cameră și aceeași zonă ca la cam_fall; 9 oameni stau jos, în genunchi sau aplecați și nimeni nu cade. E proba că regula de cădere nu dă alarme false (engine/tools/eval_all.py fall_no_plaza)."
     },
     {
+      "id": "cam_surge",
+      "name": "Public în fața scenei – val în mulțime (sintetic)",
+      "source": "data/sintetic/crowd_surge/crowd_surge.mp4",
+      "modules": [
+        "crowd"
+      ],
+      "fps": 24,
+      "start_s": 0,
+      "loop": true,
+      "demo": false,
+      "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă",
+      "public_name": "Fața scenei",
+      "public_kind": "crowd",
+      "model": "yolo26s.pt",
+      "imgsz": 960,
+      "conf": 0.03,
+      "tiles": [
+        5,
+        2
+      ],
+      "detect_every": 5,
+      "_doc": "Public foarte strâns (~6 oameni/m²), filmat din spate, de la 6 m înălțime; între secundele 6 și 11 trece un val prin mulțime. Aici se văd doar capete și umeri, iar YOLO e nesigur pe ei: cu setările obișnuite (2×2, prag 0,25) vede 0–4 din cei ~370 de oameni din zonă. De aceea: bucățile se taie doar din dreptunghiul zonei (tile_roi, fracții din cadru), 5×2 + cadrul întreg (11 imagini pe detecție, oamenii măriți de ~3 ori), cu pragul de încredere coborât la 0,03, o detecție la 5 cadre (2,4 pe secundă). Așa vede ~55–60% din oamenii din zonă. Măsurat pe cadrele 1, 97 și 193: cu 6×2 sau 6×3 la 0,03 numără în jumătatea din spate mai mulți oameni decât sunt (177–183 față de 165), deci nu mai e „cel puțin”; 5×2 rămâne sub adevăr. Valul se vede din fluxul optic (params.surge_detect în config/zones/cam_surge.json), nu din numărătoare. Nu e în setul live (VIS_CAMERAS).",
+      "tile_roi": [
+        0.146,
+        0.083,
+        0.854,
+        0.556
+      ]
+    },
+    {
       "id": "cam_restricted",
       "name": "Backstage – zonă interzisă (sintetic)",
       "source": "data/sintetic/restricted_backstage/restricted_backstage.mp4",

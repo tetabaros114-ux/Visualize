@@ -231,7 +231,8 @@ class Processor:
         self.tiled = bool(tiles) and tuple(tiles) != (1, 1)
         if self.tiled:
             self.tracker = TiledPersonDetector(cfg["model"], cfg["imgsz"], cfg["conf"], tuple(tiles),
-                                               cfg["tile_overlap"], cfg["tile_full_frame"], cfg["tile_min_width"])
+                                               cfg["tile_overlap"], cfg["tile_full_frame"], cfg["tile_min_width"],
+                                               cfg.get("tile_roi"))
         else:
             self.tracker = PersonTracker(cfg["model"], cfg["imgsz"], cfg["conf"])
         self._det_i = 0
