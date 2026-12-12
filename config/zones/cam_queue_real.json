@@ -1,0 +1,11 @@
+{
+  "camera_id": "cam_queue_real",
+  "frame_size": [
+    1920,
+    1080
+  ],
+  "module": "toilets",
+  "zones": [],
+  "lines": [],
+  "params": {}
+}

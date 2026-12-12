@@ -93,7 +93,7 @@ class CameraPipeline:
         self.id = cfg["id"]
         self.source = VideoSource(self.id, resolve_source(cfg["source"]), fps=cfg["fps"],
                                   start_s=cfg["start_s"], end_s=cfg["end_s"], loop=cfg["loop"])
-        self.zones = load_zones(self.id)
+        self.zones = load_zones(cfg.get("zones") or self.id)  # mai multe camere pot folosi aceleași zone
         self.tracker: PersonTracker | None = None
         self.jpeg: bytes | None = None
         self.jpeg_seq = 0
@@ -146,10 +146,13 @@ class CameraPipeline:
                 continue
             dt = now - last_t
             last_seq, last_t = f.seq, now
-            tracks = self.tracker(f.image, f.gen)
+            image = f.image
+            if cfg.get("resize_to"):
+                image = cv2.resize(image, tuple(cfg["resize_to"]), interpolation=cv2.INTER_AREA)
+            tracks = self.tracker(image, f.gen)
             self.people = len(tracks)
             self.proc_fps = 0.8 * self.proc_fps + 0.2 * (1.0 / dt) if dt < 5 else 0.0
-            out = draw(f.image, tracks, self.zones, cfg["blur_people"], self.people)
+            out = draw(image, tracks, self.zones, cfg["blur_people"], self.people)
             sw = cfg["stream_width"]
             if sw and out.shape[1] > sw:
                 out = cv2.resize(out, (sw, int(out.shape[0] * sw / out.shape[1])), interpolation=cv2.INTER_AREA)

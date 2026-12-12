@@ -12,19 +12,27 @@ Endpoint-uri:
     GET  /video/{id}                 MJPEG cu chenare, ID-uri și zone
     GET  /state                      ultima valoare pentru fiecare (modul, cameră, zonă)
     WS   /ws                         toate evenimentele, pe măsură ce apar
+    GET  /frame/{id}?t=secunda       un cadru JPEG din clipul camerei (pentru desenat zone)
+    GET  /zones/{id}                 zonele camerei (config/zones/<id>.json)
+    POST /zones/{id}                 salvează zonele (din pagina web /tools/zones)
 """
 import asyncio
+import json
 import logging
 import os
+import re
+import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+import cv2
+from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 
 from .bus import bus
-from .config import load_cameras
-from .pipeline import CameraPipeline
+from .config import CONFIG, load_cameras, resolve_source
+from .pipeline import CameraPipeline, blur_people
 
 log = logging.getLogger("visualize")
 CAMERAS = load_cameras()
@@ -122,3 +130,150 @@ async def ws(websocket: WebSocket):
         pass
     finally:
         bus.unsubscribe(q)
+
+
+# ---------------------------------------------------------------- unealta de zone
+ZONE_TYPES = {"area", "queue", "service_line", "restricted", "corridor", "front", "inside", "crowd"}
+LINE_TYPES = {"service_line", "entry", "boundary", "count"}
+DIRECTIONS = {"up", "down", "left", "right"}
+CAMERA_ID_RE = re.compile(r"^[a-z0-9_]{1,64}$")
+IMAGE_EXT = {".png", ".jpg", ".jpeg", ".bmp"}
+_preview_model = None
+_preview_lock = threading.Lock()
+
+
+def _camera_for_zones(camera_id: str) -> dict:
+    """Camera cu acest id, sau prima cameră care îi folosește zonele ("zones": camera_id)."""
+    if not CAMERA_ID_RE.match(camera_id):
+        raise HTTPException(400, "id de cameră invalid")
+    if camera_id in CAMERAS:
+        return CAMERAS[camera_id]
+    for c in CAMERAS.values():
+        if c.get("zones") == camera_id:
+            return c
+    raise HTTPException(404, f"camera {camera_id} nu e în config/cameras.json")
+
+
+def _read_frame(cfg: dict, t: float):
+    src = resolve_source(cfg["source"])
+    if isinstance(src, int):
+        raise HTTPException(400, "camera live: cadrul se ia din /video")
+    if Path(src).suffix.lower() in IMAGE_EXT:
+        img = cv2.imread(src)
+    else:
+        if "://" not in src and not Path(src).exists():
+            raise HTTPException(404, f"clipul lipsește: {cfg['source']}")
+        cap = cv2.VideoCapture(src)
+        fps = cfg.get("fps") or cap.get(cv2.CAP_PROP_FPS) or 25
+        cap.set(cv2.CAP_PROP_POS_FRAMES, round(t * fps))
+        ok, img = cap.read()
+        cap.release()
+        if not ok:
+            raise HTTPException(404, f"nu există cadru la {t} s")
+    if img is None:
+        raise HTTPException(500, "cadrul nu se poate citi")
+    if cfg.get("resize_to"):
+        img = cv2.resize(img, tuple(cfg["resize_to"]), interpolation=cv2.INTER_AREA)
+    return img
+
+
+def _blur_for_preview(img):
+    """Pentru oameni reali: blur pe chenare (fundalul rămâne vizibil, ca să se poată desena zonele)."""
+    global _preview_model
+    from .detector import DEVICE, Track, _INFER_LOCK  # noqa: PLC0415
+    from ultralytics import YOLO  # noqa: PLC0415
+
+    with _preview_lock:
+        if _preview_model is None:
+            from .config import MODELS  # noqa: PLC0415
+            _preview_model = YOLO(str(MODELS / "yolo26s.pt"))
+    with _INFER_LOCK:
+        r = _preview_model.predict(img, classes=[0], conf=0.15, imgsz=1280, device=DEVICE, verbose=False)[0]
+    tracks = [Track(None, tuple(map(float, b)), 1.0) for b in r.boxes.xyxy.cpu().numpy()]
+    blur_people(img, tracks)
+    return img
+
+
+@app.get("/frame/{camera_id}")
+def frame(camera_id: str, t: float = 0.0):
+    cfg = _camera_for_zones(camera_id)
+    img = _read_frame(cfg, max(0.0, t))
+    if cfg.get("blur_people"):
+        img = _blur_for_preview(img)
+    ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    h, w = img.shape[:2]
+    return Response(buf.tobytes(), media_type="image/jpeg",
+                    headers={"Cache-Control": "no-store", "X-Frame-Width": str(w), "X-Frame-Height": str(h),
+                             "Access-Control-Expose-Headers": "X-Frame-Width, X-Frame-Height"})
+
+
+def _zones_path(camera_id: str) -> Path:
+    if not CAMERA_ID_RE.match(camera_id):
+        raise HTTPException(400, "id de cameră invalid")
+    return CONFIG / "zones" / f"{camera_id}.json"
+
+
+@app.get("/zones/{camera_id}")
+def get_zones(camera_id: str):
+    path = _zones_path(camera_id)
+    if not path.exists():
+        return {"camera_id": camera_id, "frame_size": None, "zones": [], "lines": [], "params": {}}
+    return json.loads(path.read_text())
+
+
+def _point(p):
+    if not (isinstance(p, list) and len(p) == 2 and all(isinstance(v, (int, float)) for v in p)):
+        raise HTTPException(422, f"punct invalid: {p}")
+    return [round(float(p[0]), 1), round(float(p[1]), 1)]
+
+
+@app.post("/zones/{camera_id}")
+def save_zones(camera_id: str, body: dict = Body(...)):
+    path = _zones_path(camera_id)
+    try:
+        cfg = _camera_for_zones(camera_id)
+    except HTTPException:
+        cfg = {}
+    fs = body.get("frame_size")
+    if not (isinstance(fs, list) and len(fs) == 2 and all(isinstance(v, int) and v > 0 for v in fs)):
+        raise HTTPException(422, "frame_size trebuie să fie [lățime, înălțime]")
+    zones, lines, ids = [], [], set()
+    for z in body.get("zones", []):
+        if z.get("type") not in ZONE_TYPES or not z.get("id") or z["id"] in ids:
+            raise HTTPException(422, f"zonă invalidă: {z.get('id')} ({z.get('type')})")
+        poly = [_point(p) for p in z.get("polygon", [])]
+        if len(poly) < 3:
+            raise HTTPException(422, f"zona {z['id']} are mai puțin de 3 colțuri")
+        extra = {k: v for k, v in z.items() if k not in ("id", "type", "polygon", "area_m2")}
+        out = {"id": str(z["id"]), "type": z["type"], "polygon": poly, **extra}  # păstrăm world_xy_m, note…
+        if z.get("area_m2") is not None:
+            out["area_m2"] = float(z["area_m2"])
+        if z["type"] == "crowd" and not out.get("area_m2"):
+            raise HTTPException(422, f"zona crowd {z['id']} are nevoie de area_m2")
+        ids.add(out["id"])
+        zones.append(out)
+    for ln in body.get("lines", []):
+        if ln.get("type") not in LINE_TYPES or not ln.get("id") or ln["id"] in ids:
+            raise HTTPException(422, f"linie invalidă: {ln.get('id')} ({ln.get('type')})")
+        pts = [_point(p) for p in ln.get("points", [])]
+        if len(pts) != 2:
+            raise HTTPException(422, f"linia {ln['id']} trebuie să aibă exact 2 capete")
+        extra = {k: v for k, v in ln.items() if k not in ("id", "type", "points", "in_direction", "zone")}
+        out = {"id": str(ln["id"]), "type": ln["type"], "points": pts, **extra,
+               "in_direction": ln.get("in_direction") if ln.get("in_direction") in DIRECTIONS else "up"}
+        if ln.get("zone"):
+            out["zone"] = str(ln["zone"])
+        ids.add(out["id"])
+        lines.append(out)
+    # păstrăm ce nu ține de desen (params, calibration, source_zones…)
+    data = json.loads(path.read_text()) if path.exists() else {}
+    data.update({"camera_id": camera_id, "frame_size": fs,
+                 "module": data.get("module") or (cfg.get("modules") or [""])[0],
+                 "zones": zones, "lines": lines})
+    data.setdefault("params", {})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    for p in PIPELINES.values():  # camerele care rulează văd zonele noi imediat
+        if (p.cfg.get("zones") or p.id) == camera_id:
+            p.zones = data
+    return {"ok": True, "path": str(path.relative_to(CONFIG.parent)), "zones": len(zones), "lines": len(lines)}

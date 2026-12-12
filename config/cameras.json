@@ -1,76 +1,138 @@
 {
-  "_doc": "Toate sursele din demo sunt clipuri rulate în buclă la viteză reală. fps: dacă e dat, înlocuiește fps-ul din fișier (clipurile Blender sunt animate la 24 fps, dar scrise ca 30 fps). start_s/end_s: bucla rulează între ele. blur_people: \"boxes\" = blur doar pe chenarele detectate (scapă cine nu e detectat), \"full\" = tot cadrul pixelat, cu chenarele desenate peste (pentru oameni reali).",
+  "_doc": "Toate sursele din demo sunt clipuri rulate în buclă la viteză reală. fps: dacă e dat, înlocuiește fps-ul din fișier (clipurile Blender sunt animate la 24 fps, dar scrise ca 30 fps). start_s/end_s: bucla rulează între ele. zones: alt fișier de zone (config/zones/<zones>.json), dacă mai multe camere au același unghi. blur_people: \"boxes\" = blur doar pe chenarele detectate (scapă cine nu e detectat), \"full\" = tot cadrul pixelat, cu chenarele desenate peste (pentru oameni reali).",
   "cameras": [
     {
       "id": "cam_queue_few",
       "name": "Toalete – coadă scurtă (sintetic)",
       "source": "data/sintetic/toilets_queue_few/toilets_queue_few.mp4",
-      "modules": ["toilets"],
-      "fps": 24, "start_s": 0, "loop": true, "demo": true,
+      "modules": [
+        "toilets"
+      ],
+      "fps": 24,
+      "start_s": 0,
+      "loop": true,
+      "demo": true,
       "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă"
     },
     {
       "id": "cam_queue_many",
       "name": "Toalete – coadă lungă (sintetic)",
       "source": "data/sintetic/toilets_queue_many/toilets_queue_many.mp4",
-      "modules": ["toilets"],
-      "fps": 24, "start_s": 0, "loop": true, "demo": true,
+      "modules": [
+        "toilets"
+      ],
+      "fps": 24,
+      "start_s": 0,
+      "loop": true,
+      "demo": true,
       "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă"
     },
     {
       "id": "cam_queue_real_short",
       "name": "Coadă reală la un local – scurtă",
       "source": "data/coada/laziz_short.mp4",
-      "modules": ["toilets"],
-      "start_s": 0, "loop": true, "demo": true, "blur_people": "full",
+      "zones": "cam_queue_real",
+      "modules": [
+        "toilets"
+      ],
+      "start_s": 0,
+      "loop": true,
+      "demo": true,
+      "blur_people": "full",
       "credit": "Filmare proprie, cu acordul localului"
     },
     {
       "id": "cam_queue_real_long",
       "name": "Coadă reală la un local – lungă",
       "source": "data/coada/laziz_long.mp4",
-      "modules": ["toilets"],
-      "start_s": 0, "loop": true, "demo": true, "blur_people": "full",
+      "zones": "cam_queue_real",
+      "modules": [
+        "toilets"
+      ],
+      "start_s": 0,
+      "loop": true,
+      "demo": true,
+      "blur_people": "full",
       "credit": "Filmare proprie, cu acordul localului"
+    },
+    {
+      "id": "cam_queue_real",
+      "name": "Coadă reală – filmarea brută (doar pentru desenat zone)",
+      "source": "~/Downloads/A001_12112111_C002.MOV",
+      "resize_to": [
+        1920,
+        1080
+      ],
+      "modules": [
+        "toilets"
+      ],
+      "loop": false,
+      "demo": false,
+      "blur_people": "full",
+      "_doc": "Originalul 4K nu intră în proiect; cadrele se micșorează la 1080p, ca zonele să fie în pixelii clipurilor tăiate (laziz_short/long)."
     },
     {
       "id": "cam_booth",
       "name": "Stand sponsor (sintetic)",
       "source": "data/sintetic/booth_busy/booth_busy.mp4",
-      "modules": ["booth"],
-      "fps": 24, "start_s": 0, "loop": true, "demo": true,
+      "modules": [
+        "booth"
+      ],
+      "fps": 24,
+      "start_s": 0,
+      "loop": true,
+      "demo": true,
       "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă"
     },
     {
       "id": "cam_fall",
       "name": "Piață – cădere (sintetic)",
       "source": "data/sintetic/fall_yes_plaza/fall_yes_plaza.mp4",
-      "modules": ["safety"],
-      "fps": 24, "start_s": 0, "loop": true, "demo": true,
+      "modules": [
+        "safety"
+      ],
+      "fps": 24,
+      "start_s": 0,
+      "loop": true,
+      "demo": true,
       "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă"
     },
     {
       "id": "cam_restricted",
       "name": "Backstage – zonă interzisă (sintetic)",
       "source": "data/sintetic/restricted_backstage/restricted_backstage.mp4",
-      "modules": ["safety"],
-      "fps": 24, "start_s": 0, "loop": true, "demo": true,
+      "modules": [
+        "safety"
+      ],
+      "fps": 24,
+      "start_s": 0,
+      "loop": true,
+      "demo": true,
       "credit": "Clip sintetic 3D (Blender), generat cu AI, făcut de echipă"
     },
     {
       "id": "cam_crowd",
       "name": "Camera de deasupra scenei",
       "source": "data/linie/shibuya_crossing.webm",
-      "modules": ["crowd"],
-      "start_s": 25, "end_s": 50, "loop": true, "demo": true,
+      "modules": [
+        "crowd"
+      ],
+      "start_s": 25,
+      "end_s": 50,
+      "loop": true,
+      "demo": true,
       "credit": "Basile Morin, Wikimedia Commons, CC BY-SA 4.0"
     },
     {
       "id": "cam_booth_test",
       "name": "Stand – test CAVIAR",
       "source": "data/stand/OneStopMoveEnter1front.mpg",
-      "modules": ["booth"],
-      "start_s": 0, "loop": true, "demo": false,
+      "modules": [
+        "booth"
+      ],
+      "start_s": 0,
+      "loop": true,
+      "demo": false,
       "credit": "CAVIAR, University of Edinburgh, CC BY-SA"
     },
     {
@@ -78,7 +140,8 @@
       "name": "Cameră live (opțional, nu în demo)",
       "source": 0,
       "modules": [],
-      "loop": false, "demo": false
+      "loop": false,
+      "demo": false
     }
   ]
 }

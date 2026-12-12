@@ -19,6 +19,7 @@ CAMERA_DEFAULTS = {
     "blur_people": False,
     "stream_width": 1280,   # lățimea fluxului MJPEG
     "jpeg_quality": 75,
+    "resize_to": None,      # [w, h]: cadrele se micșorează la rezoluția asta (ex. 4K → 1080p)
 }
 
 
@@ -37,7 +38,8 @@ def resolve_source(source):
         return int(source)
     if isinstance(source, str) and "://" in source:
         return source
-    return str(ROOT / source)
+    p = Path(source).expanduser()
+    return str(p if p.is_absolute() else ROOT / p)
 
 
 def load_zones(camera_id: str) -> dict | None:

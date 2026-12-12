@@ -15,7 +15,7 @@
 >   - `cam_booth_test` rămâne pentru testul cu CAVIAR; `cam_live` e doar opțional, nu în demo.
 > - Fiecare sursă are `start_s` (și opțional `end_s`) configurabil și se repornește cu `POST /cameras/{id}/restart`, ca în prezentare să pornim clipul exact când vorbim despre el.
 > - **Clipurile Blender (`data/sintetic/`) sunt animate la 24 fps, dar `.mp4`-urile sunt scrise ca 30 fps** (480 de cadre = 20 s de scenă). De aceea au `"fps": 24` în `cameras.json`; timpii din `events.csv` / `ground_truth_per_frame.json` sunt în secunde de scenă (24 fps). Fiecare are și zonele lui, convertite în `config/zones/<camera_id>.json` cu `engine/tools/convert_blender_zones.py`.
-> - Zonele noi se desenează cu `engine/tools/draw_zones.py <camera_id>` (OpenCV: click pe colțuri și pe capetele liniilor, alegi tipul și id-ul, se salvează în `config/zones/<camera_id>.json`). **Editorul din `/admin` nu mai e prioritate.**
+> - Zonele noi se desenează în pagina web `/tools/zones?camera=<camera_id>&t=<secunda>` (click pe colțuri, butoane pentru tip, „Salvează” scrie `config/zones/<camera_id>.json` prin `POST /zones/{id}` din engine). `engine/tools/draw_zones.py` (fereastră OpenCV) rămâne doar ca rezervă: pe Mac tastele din fereastră nu au mers. **Editorul din `/admin` nu mai e prioritate.**
 > - Pasul „ceva vizibil” devine: `cam_queue_many` → YOLO + ByteTrack → MJPEG cu chenare și ID-uri + contor „oameni în cadru”.
 
 ## Regulile hackathonului (HACKSTAGE, 12–13 dec 2026) – din hackstage.ai/rules
