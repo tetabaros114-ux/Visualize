@@ -52,6 +52,10 @@ cat > "$OUT/_headers" <<'HEADERS'
   Content-Type: image/jpeg
 /replay/*
   Cache-Control: public, max-age=300
+/clips/*
+  Cache-Control: public, max-age=300
+/live.json
+  Cache-Control: no-store
 HEADERS
 # /camere și /tools nu există în replay: linkurile rămase spre ele duc la ecranul festivalului
 cat > "$OUT/_redirects" <<'REDIRECTS'

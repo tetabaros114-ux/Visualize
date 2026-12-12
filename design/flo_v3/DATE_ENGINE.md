@@ -407,3 +407,122 @@ alertele și starea sistemului lipsesc.
 - `engine/tests/test_data.py`, `engine/tests/test_safety.py`:
   `engine/.venv/bin/python -m engine.tests.test_data` și `... -m engine.tests.test_safety`.
 - `web/next.config.ts`: rewrite-urile `/engine/...`; `web/lib/replay.ts`: `replayGet`, `replayPost`.
+
+---
+
+## 7. Modul LIVE pe Netlify (contract pentru tab 2, 12 dec 19:10)
+
+Site-ul static de pe `https://visualize-demo.netlify.app` vorbește direct cu engine-ul de pe Mac,
+printr-un tunel Cloudflare spre `127.0.0.1:8000`. Video-ul NU vine prin tunel: browserul redă clipul
+sursă de pe Netlify și desenează peste el chenarele primite pe `/ws`.
+
+### 7.1 De unde află site-ul adresa engine-ului
+
+`GET /live.json` (pe site, `Cache-Control: no-store`; îl scrie `scripts/public_live.sh`):
+
+```json
+{ "engine": "https://exemplu-de-nume.trycloudflare.com",
+  "ws": "wss://exemplu-de-nume.trycloudflare.com/ws?frames=1",
+  "updated": "2026-12-12T19:40:00+02:00" }
+```
+
+Lipsește fișierul, `engine` e `null` sau engine-ul nu răspunde → modul **Înregistrare** (replay).
+Toate căile de mai sus (`/state`, `/cameras`, `/history`, `/alerts`, `/system`, `/blur`) se cer la
+`{engine}/...`; CORS e deschis doar pentru `https://visualize-demo.netlify.app` și `http://localhost:*`.
+
+### 7.2 Clipurile sursă (pe site)
+
+`GET /clips/index.json` și `GET /clips/<camera_id>.mp4` (H.264, fără sunet, cadru-cheie la 1 s):
+
+```json
+{ "cameras": { "cam_restricted": { "url": "/clips/cam_restricted.mp4", "duration_s": 20.0, "fps": 24,
+    "width": 1280, "height": 720, "frame_size": [1920, 1080], "blurred": false } } }
+```
+
+Clipul începe exact unde începe bucla engine-ului și are aceeași durată: secunda `t_clip` din
+mesajele `frame` = `video.currentTime`. `frame_size` = pixelii în care sunt chenarele și zonele.
+La `cam_queue_demo` (oameni reali) `blurred` e `true`: blurul e deja în clip.
+
+### 7.3 WebSocket: `{ws}` = `wss://…/ws?frames=1` (opțional `&cameras=cam_a,cam_b`)
+
+Fără `frames=1`, `/ws` e exact ca până acum. Cu `frames=1` vin, în ordine:
+1. starea curentă (aceleași evenimente ca pe `/state`), ca până acum;
+2. câte un mesaj `scene` pentru fiecare cameră pornită (zonele; vine din nou doar dacă se schimbă);
+3. apoi tot ce se întâmplă: evenimentele obișnuite + un mesaj `frame` pentru fiecare cadru procesat
+   (~10 pe secundă pe cameră). `cameras=` filtrează doar `scene` și `frame`.
+
+**`scene`** (o dată la conectare, pe cameră):
+
+```json
+{ "type": "scene", "module": "live", "camera_id": "cam_queue_many", "zone_id": null, "ts": 1797096000.12,
+  "data": {
+    "w": 1920, "h": 1080,
+    "clip": { "url": "/clips/cam_queue_many.mp4", "start_s": 0, "end_s": null, "fps": 24.0 },
+    "zones": [ { "id": "Q1", "type": "queue", "polygon": [[412, 300], [640, 300], [900, 1010], [380, 1010]] } ],
+    "lines": [ { "id": "Q1_served", "type": "service_line", "points": [[430, 310], [630, 310]],
+                 "in_direction": "up", "zone": "Q1" } ],
+    "tracked": true,
+    "blur_people": null } }
+```
+
+- `w`, `h`: mărimea cadrului procesat; zonele, liniile și chenarele sunt în acești pixeli.
+- `tracked`: `false` la camera de mulțime (detecții fără ID).
+- `blur_people`: `"heads"` la camerele cu oameni reali, altfel `null`.
+
+**`frame`** (la fiecare cadru procesat):
+
+```json
+{ "type": "frame", "module": "live", "camera_id": "cam_queue_many", "zone_id": null, "ts": 1797096001.47,
+  "data": {
+    "t_clip": 12.375, "gen": 7, "seq": 4211, "w": 1920, "h": 1080,
+    "boxes": [ [12, 512, 300, 598, 541], [15, 640, 322, 731, 590] ],
+    "tentative": [ [900, 410, 960, 560] ],
+    "blur": [ [505, 276, 605, 372] ],
+    "blur_on": false } }
+```
+
+- `t_clip`: secunda din clipul publicat (de la începutul buclei) a cadrului pe care sunt chenarele.
+- `gen`: crește la fiecare buclă a clipului și la repornirea camerei (`t_clip` o ia de la 0).
+- `seq`: numărul cadrului procesat (crește mereu; un salt = cadre aruncate pentru un client lent).
+- `boxes`: `[id, x1, y1, x2, y2]`, oamenii confirmați (cei cu chenar colorat și `#id` în flux);
+  `id` e `null` la camerele fără tracking. `tentative`: `[x1, y1, x2, y2]`, oameni încă neconfirmați (gri).
+- `blur`: `[x1, y1, x2, y2]`, dreptunghiurile capetelor pe care engine-ul ar pune blur (doar la
+  camerele cu `blur_people`; vin și când comutatorul e oprit). `blur_on`: starea comutatorului.
+
+**Sincronizare:** ținta e `video.currentTime ≈ t_clip + (acum − momentul primirii mesajului)`;
+abatere peste ~0,25 s → `video.currentTime = ținta`. Se desenează chenarele ultimului `frame` al camerei.
+
+**Semn de viață:** cu `frames=1` vin cel puțin ~10 mesaje pe secundă pentru fiecare cameră pornită.
+Niciun mesaj timp de 2 s (sau socket închis) = legătura a căzut → treci pe Înregistrare.
+
+**Măsurat prin tunel (12 dec, 19:22):** un vizitator primește ~47 de mesaje `frame` pe secundă (5
+camere), ~53 KB/s necomprimat (~11 KB/s cu compresia WebSocket-ului); întârzierea e de obicei
+~60 ms, dar mesajele pot veni și în rafale, cu până la ~1 s întârziere. De aceea: desenează doar
+ultimul `frame` al fiecărei camere și calculează ținta de sincronizare din cea mai mică întârziere
+văzută în ultimele secunde, nu din fiecare mesaj în parte. Cu 5 vizitatori simultan, camerele au
+rămas la 9,3–9,8 cadre/s (ca fără vizitatori).
+
+### 7.4 Ce merge prin tunel
+
+- citire: `GET /cameras`, `/state`, `/history`, `/history/{id}`, `/alerts`, `/alerts/{id}`,
+  `/alerts/{id}/snapshot`, `/system`, `/blur` și `/ws`;
+- o singură scriere: `POST /alerts/{id}/status`, cel mult 10 pe minut pe adresă IP (peste: `429`,
+  cu `Retry-After`);
+- orice altceva dă `403`: `/video`, `/frame`, `/zones`, `/ops/capture`, `POST /blur`,
+  `POST /cameras/{id}/restart`. În modul LIVE, „Repornește demo-ul” și comutatorul „Blur” nu au
+  cum să schimbe engine-ul: ascunde-le sau lasă-le doar local.
+- WebSocket-ul se deschide doar cu `Origin` = site-ul Netlify sau localhost.
+
+### 7.5 Cum se pornește și ce e pus acum (12 dec, 19:24)
+
+- Engine-ul ascultă doar pe `127.0.0.1:8000` (repornit o singură dată, la 19:14; istoricul pe minut
+  a fost păstrat peste repornire, alertele au pornit de la zero).
+- `scripts/public_live.sh`: verifică engine-ul, pornește tunelul (sau îl refolosește), verifică din
+  exterior (citire 200, `/video` 403, scriere 403, CORS, mesaje `frame` pe `/ws`), scrie adresa în
+  `/live.json` pe site (deploy doar dacă s-a schimbat), ține Mac-ul treaz și afișează „LIVE OK”.
+  `--stop` oprește tunelul, `--status` arată adresa. Publică folderul `web/out-replay`.
+- `engine/.venv/bin/python -m engine.tools.export_clips`: scrie `web/public/clips/` (clipurile de la
+  7.2 și `index.json`); intră în build prin `web/scripts/build-replay.sh`.
+- Pe site sunt deja `/live.json` și `/clips/` (5 clipuri, 2,3–4,1 MB fiecare), lângă build-ul de
+  rezervă (Înregistrare) publicat la 19:10. Lipsește doar codul paginilor pentru modul LIVE.
+- Teste: `engine/.venv/bin/python -m engine.tests.test_live`.

@@ -24,6 +24,8 @@ class Bus:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._captures: OrderedDict[str, object] = OrderedDict()   # snapshot_id → captura (doar în memorie)
         self._listeners: list = []   # funcții care primesc fiecare eveniment (istoric, alerte)
+        self._frame_clients: set[asyncio.Queue] = set()   # clienții /ws?frames=1 (modul LIVE)
+        self._scenes: dict[str, dict] = {}                # camera → ultimul mesaj `scene` (zonele)
 
     def bind_loop(self, loop: asyncio.AbstractEventLoop):
         self._loop = loop
@@ -83,17 +85,46 @@ class Bus:
                     pass
             q.put_nowait(event)
 
+    # ---- modul LIVE: mesaje pe cadru, doar pentru clienții care le cer (/ws?frames=1). Nu intră
+    # în /state, nu ajung la ascultători (istoric, alerte) și nici la ceilalți clienți /ws.
+    @property
+    def wants_frames(self) -> bool:
+        return bool(self._frame_clients)
+
+    def publish_live(self, type_: str, camera_id: str, data: dict):
+        event = {"type": type_, "module": "live", "camera_id": camera_id, "zone_id": None,
+                 "ts": time.time(), "data": data}
+        if type_ == "scene":
+            with self._lock:
+                self._scenes[camera_id] = event
+        if self._loop is not None and self._frame_clients:
+            self._loop.call_soon_threadsafe(self._fanout_live, event)
+        return event
+
+    def _fanout_live(self, event):
+        for q in list(self._frame_clients):
+            if q.qsize() > 120:  # client lent (tunel): cadrele vechi nu mai folosesc la nimic
+                continue
+            q.put_nowait(event)
+
+    def scenes(self) -> list[dict]:
+        with self._lock:
+            return list(self._scenes.values())
+
     def snapshot(self) -> list[dict]:
         with self._lock:
             return list(self._state.values())
 
-    def subscribe(self) -> asyncio.Queue:
+    def subscribe(self, frames: bool = False) -> asyncio.Queue:
         q: asyncio.Queue = asyncio.Queue()
         self._clients.add(q)
+        if frames:
+            self._frame_clients.add(q)
         return q
 
     def unsubscribe(self, q: asyncio.Queue):
         self._clients.discard(q)
+        self._frame_clients.discard(q)
 
 
 bus = Bus()

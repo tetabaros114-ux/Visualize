@@ -94,6 +94,37 @@ class History:
                     b["departures"] = b.get("departures", 0) + gained
                     z["served_last"] = total
 
+    def seed(self, payload: dict) -> int:
+        """Pune la loc minutele dintr-un răspuns `GET /history` salvat înainte de repornirea engine-ului
+        (variabila VIS_HISTORY_SEED), ca graficele să nu pornească de la zero. Întoarce câte minute a pus."""
+        count = 0
+        with self._lock:
+            for cam, zones in (payload.get("cameras") or {}).items():
+                for zone, z in (zones or {}).items():
+                    module = z.get("module")
+                    if module not in MODULES:
+                        continue
+                    dst = self._zones.setdefault((cam, zone), {"module": module, "buckets": {}, "served_last": None})
+                    keys = ((("density", "density_max"), ("people", None)) if module == "crowd" else
+                            (("people", "people_max"), ("est_wait_min", None), ("served_per_min", None)))
+                    for p in z.get("points") or []:
+                        n, t = p.get("n") or 0, p.get("t")
+                        if not n or not _is_num(t) or int(t) in dst["buckets"]:
+                            continue
+                        b = {"n": n}
+                        for key, top in keys:
+                            v = p.get(key)
+                            if _is_num(v):
+                                b[key + "_sum"], b[key + "_n"] = v * n, n
+                                b[key + "_max"] = p[top] if top and _is_num(p.get(top)) else v
+                        if module == "crowd" and p.get("level") in LEVEL_RANK:
+                            b["level"] = p["level"]
+                        if module != "crowd" and _is_num(p.get("departures")):
+                            b["departures"] = p["departures"]
+                        dst["buckets"][int(t)] = b
+                        count += 1
+        return count
+
     def get(self, camera_id: str | None = None, minutes: int = DEFAULT_MINUTES, now: float | None = None) -> dict:
         """Ultimele `minutes` minute (cu tot cu minutul curent, încă neterminat), un punct pe minut,
         de la cel mai vechi la cel mai nou. Minutele fără date au `n` = 0 și valorile null."""

@@ -246,6 +246,7 @@ class Processor:
         self.last_ft: FrameTracks | None = None
         self.want_plain = False                    # cineva se uită la /video/{id}?overlay=0
         self.last_plain: np.ndarray | None = None  # ultimul cadru fără desen (cu blur, dacă e pornit)
+        self.last_blur_boxes: list | None = None   # chenarele ale căror capete s-ar blura (modul LIVE)
 
     def set_zones(self, data: dict | None):
         """Zone noi (salvate din /tools/zones, din alt fir): se aplică la începutul cadrului următor."""
@@ -332,7 +333,10 @@ class Processor:
         if render:
             cfg = self.cfg
             mode = cfg["blur_people"] if self.blur_on else False
-            boxes = self._blur_boxes(detections, t) if mode == "heads" else None
+            # capetele se țin la zi și cu „Blur” oprit: modul LIVE trimite unde ar pune engine-ul blur
+            held = self._blur_boxes(detections, t) if cfg["blur_people"] == "heads" else None
+            self.last_blur_boxes = held
+            boxes = held if mode == "heads" else None
             overlays = {}
             for m in self.modules:
                 overlays.update(m.overlay())
@@ -345,6 +349,45 @@ class Processor:
                        boxes, cfg["blur_light_sigma"], cfg["blur_head_frac"], overlays,
                        len(detections) if self.tiled else None, base)
         return ft, out
+
+
+def _ints(box) -> list:
+    return [int(round(float(v))) for v in box]
+
+
+def live_scene(cfg: dict, ft: FrameTracks, tiled: bool, fps: float | None = None) -> dict:
+    """Mesajul `scene` (modul LIVE): mărimea cadrului, zonele și liniile în pixelii lui, clipul."""
+    w, h = ft.frame_size
+    z = ft.zones
+    return {
+        "w": int(w), "h": int(h),
+        "clip": {"url": f"/clips/{cfg['id']}.mp4", "start_s": cfg["start_s"], "end_s": cfg["end_s"],
+                 "fps": fps or cfg.get("fps")},
+        "zones": [{"id": q.id, "type": q.type, "polygon": [[round(float(x), 1), round(float(y), 1)] for x, y in q.polygon]}
+                  for q in (z.zones if z else [])],
+        "lines": [{"id": ln.id, "type": ln.type, "points": [[round(float(ln.a[0]), 1), round(float(ln.a[1]), 1)],
+                                                            [round(float(ln.b[0]), 1), round(float(ln.b[1]), 1)]],
+                   "in_direction": ln.in_direction, "zone": getattr(ln, "zone", None)}
+                  for ln in (z.lines if z else [])],
+        "tracked": not tiled,
+        "blur_people": cfg.get("blur_people") or None,
+    }
+
+
+def live_frame(cfg: dict, ft: FrameTracks, f, seq: int, processor: "Processor") -> dict:
+    """Mesajul `frame` (modul LIVE): secunda din clip, chenarele cu ID și capetele de blurat."""
+    w, h = ft.frame_size
+    if processor.tiled:
+        boxes = [[None, *_ints(d.box)] for d in ft.detections]
+        tentative = []
+    else:
+        boxes = [[p.id, *_ints(p.box)] for p in ft.people]
+        tentative = [_ints(p.box) for p in ft.tentative]
+    held = processor.last_blur_boxes
+    blur = [_ints(r) for r in head_rects(held, cfg["blur_head_frac"])] if held else []
+    return {"t_clip": round(float(f.pos_s) - float(cfg["start_s"] or 0), 3), "gen": f.gen, "seq": seq,
+            "w": int(w), "h": int(h), "boxes": boxes, "tentative": tentative, "blur": blur,
+            "blur_on": processor.blur_on}
 
 
 class CameraPipeline:
@@ -430,6 +473,7 @@ class CameraPipeline:
             return
         min_dt = 1.0 / cfg["proc_fps"]
         last_seq, last_t, last_status = -1, 0.0, 0.0
+        scene_key, live_seq = None, 0
         while not self._stop.is_set():
             f = self.source.latest()
             now = time.monotonic()
@@ -457,6 +501,17 @@ class CameraPipeline:
                 ok, buf = cv2.imencode(".jpg", plain, [cv2.IMWRITE_JPEG_QUALITY, cfg["jpeg_quality"]])
                 if ok:
                     self.jpeg_plain, self.jpeg_plain_seq = buf.tobytes(), self.jpeg_plain_seq + 1
+            if bus.wants_frames or scene_key is None:   # modul LIVE: chenarele pe cadru, doar cât ascultă cineva
+                try:
+                    key = (id(self.processor.zones), ft.frame_size)
+                    if key != scene_key:
+                        scene_key = key
+                        bus.publish_live("scene", self.id, live_scene(cfg, ft, self.processor.tiled, self.source.fps))
+                    if bus.wants_frames:
+                        live_seq += 1
+                        bus.publish_live("frame", self.id, live_frame(cfg, ft, f, live_seq, self.processor))
+                except Exception:  # noqa: BLE001  mesajele LIVE nu au voie să oprească camera
+                    log.exception("camera %s: mesajul LIVE", self.id)
             if now - last_status >= STATUS_EVERY_S:
                 last_status = now
                 bus.publish("status", "camera", self.id, None, {

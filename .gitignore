@@ -42,3 +42,9 @@ web/public/replay/alert-snapshots/
 web/out-replay/
 .replay-build/
 .netlify/
+
+# Modul LIVE al site-ului public: clipurile sursă recodate (engine/tools/export_clips.py) și adresa
+# tunelului (scripts/public_live.sh) nu intră în git
+web/public/clips/
+web/public/live.json
+.live/

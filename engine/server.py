@@ -1,7 +1,7 @@
 """Serverul FastAPI al engine-ului.
 
 Pornire (din rădăcina repo-ului):
-    engine/.venv/bin/uvicorn engine.server:app --host 0.0.0.0 --port 8000
+    engine/.venv/bin/uvicorn engine.server:app --host 127.0.0.1 --port 8000 --timeout-graceful-shutdown 2
 
 Camerele pornite: variabila VIS_CAMERAS (listă cu virgulă, sau `demo` = toate cu "demo": true).
 Implicit: cam_queue_many.
@@ -12,7 +12,8 @@ Endpoint-uri:
     GET/POST /blur                   comutatorul „Blur” (implicit oprit) pe camerele cu oameni reali
     GET  /video/{id}                 MJPEG cu chenare, ID-uri și zone; ?overlay=0 = fără niciun desen
     GET  /state                      ultima valoare pentru fiecare (modul, cameră, zonă)
-    WS   /ws                         toate evenimentele, pe măsură ce apar
+    WS   /ws                         toate evenimentele, pe măsură ce apar; ?frames=1 = și chenarele
+                                     fiecărui cadru procesat + zonele (modul LIVE al site-ului public)
     GET  /ops/capture/{id}           captura unei alerte (doar pentru ecranul de siguranță, vezi mai jos)
     GET  /history, /history/{id}     valori pe minut pe zone (mulțime, cozi), ultimele 60 de minute
     GET  /alerts, /alerts/{id}       alertele de azi, cu starea și istoricul stărilor
@@ -24,6 +25,10 @@ Endpoint-uri:
     POST /zones/{id}                 salvează zonele (din pagina web /tools/zones)
 
 Cine are voie la ce:
+    - prin tunel (site-ul public; cereri cu antete Cloudflare): doar citire (/cameras, /state,
+      /history, /alerts, /system, /blur, /ws) și POST /alerts/{id}/status, cel mult 10 pe minut pe
+      adresă IP. /video, /frame, /zones, /ops/capture și orice altă scriere dau 403 (`TunnelGuard`).
+      CORS și originea WebSocket: doar site-ul public și localhost (`ORIGIN_RE`);
     - public (oricine ajunge la port): /cameras, /blur, /video, /state, /ws, /history, /alerts
       (și schimbarea stării unei alerte), /system. Pe /state, /ws și /alerts nu pleacă niciodată
       capturile alertelor: `bus` scoate câmpul `snapshot` și lasă `snapshot_id`;
@@ -36,11 +41,13 @@ import asyncio
 import base64
 import binascii
 import hmac
+import ipaddress
 import json
 import logging
 import os
 import re
 import threading
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -76,6 +83,105 @@ alerts = Alerts(camera_name=_camera_name,
                 capture=bus.capture)
 bus.listen(history.add)
 bus.listen(alerts.add)
+_seed = os.environ.get("VIS_HISTORY_SEED", "")
+if _seed and Path(_seed).is_file():   # istoricul salvat înainte de repornire (un răspuns GET /history)
+    try:
+        log.warning("istoric pus la loc din %s: %d minute", _seed, history.seed(json.loads(Path(_seed).read_text())))
+    except (ValueError, OSError, AttributeError, TypeError):
+        log.exception("istoricul din %s nu se poate citi", _seed)
+
+
+# ---------------------------------------------------------------- site-ul public și tunelul
+# Site-ul public (Netlify) vorbește direct cu engine-ul, printr-un tunel Cloudflare spre 127.0.0.1:8000.
+# Origini acceptate (CORS și WebSocket): site-ul și localhost; altele se adaugă cu VIS_ALLOWED_ORIGINS.
+PUBLIC_SITE = "https://visualize-demo.netlify.app"
+_origins = [PUBLIC_SITE] + [o.strip().rstrip("/") for o in os.environ.get("VIS_ALLOWED_ORIGINS", "").split(",") if o.strip()]
+ORIGIN_RE = re.compile(r"^(?:" + "|".join(re.escape(o) for o in _origins)
+                       + r"|https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?)$")
+TUNNEL_READ = re.compile(r"^/(?:cameras|state|system|blur|history(?:/[a-z0-9_]+)?|alerts(?:/[A-Za-z0-9_-]+(?:/snapshot)?)?)/?$")
+TUNNEL_WRITE = re.compile(r"^/alerts/[A-Za-z0-9_-]+/status/?$")
+TUNNEL_WRITES_PER_MIN = int(os.environ.get("VIS_TUNNEL_WRITES_PER_MIN", "10"))
+_writes: dict[str, list[float]] = {}
+_writes_lock = threading.Lock()
+
+
+def _local_addr(addr: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(addr.strip().strip("[]").removeprefix("::ffff:"))
+    except ValueError:
+        return False
+    return ip.is_loopback or ip.is_private or ip.is_link_local
+
+
+def via_tunnel(headers) -> bool:
+    """Cererea vine din internet, prin tunel (prin tunel, conexiunea pare să vină de pe localhost):
+    are antete Cloudflare, `X-Forwarded-Proto: https` sau un `X-Forwarded-For` cu o adresă publică
+    (site-ul local, Next, pune și el `X-Forwarded-For`, dar cu o adresă locală)."""
+    if headers.get("cf-connecting-ip") or headers.get("cf-ray") or headers.get("cdn-loop"):
+        return True
+    if (headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower() == "https":
+        return True
+    xff = headers.get("x-forwarded-for")
+    return bool(xff) and not all(_local_addr(a) for a in xff.split(","))
+
+
+def _write_allowed(ip: str, now: float | None = None) -> float:
+    """0 dacă adresa mai are voie o scriere în acest minut, altfel câte secunde are de așteptat."""
+    now = time.time() if now is None else now
+    with _writes_lock:
+        if len(_writes) > 5000:
+            _writes.clear()
+        recent = [t for t in _writes.get(ip, []) if now - t < 60.0]
+        if len(recent) >= TUNNEL_WRITES_PER_MIN:
+            _writes[ip] = recent
+            return max(1.0, 60.0 - (now - recent[0]))
+        recent.append(now)
+        _writes[ip] = recent
+        return 0.0
+
+
+class TunnelGuard:
+    """Prin tunel: doar citire (`TUNNEL_READ`) și `/ws`, plus `POST /alerts/{id}/status` cu limită pe
+    adresă IP. `/video`, `/frame`, `/zones`, `/ops/capture` și orice altă scriere dau 403."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] not in ("http", "websocket"):
+            return await self.app(scope, receive, send)
+        headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
+        if not via_tunnel(headers):
+            return await self.app(scope, receive, send)
+        path = scope.get("path", "")
+        if scope["type"] == "websocket":
+            if path.rstrip("/") == "/ws":
+                return await self.app(scope, receive, send)   # originea se verifică în /ws
+            await receive()
+            return await send({"type": "websocket.close", "code": 1008})
+        method = scope.get("method", "GET").upper()
+        if method == "OPTIONS" or (method in ("GET", "HEAD") and TUNNEL_READ.match(path)):
+            return await self.app(scope, receive, send)
+        if method == "POST" and TUNNEL_WRITE.match(path):
+            ip = headers.get("cf-connecting-ip") or (headers.get("x-forwarded-for") or "?").split(",")[0].strip()
+            wait = _write_allowed(ip)
+            if wait <= 0:
+                return await self.app(scope, receive, send)
+            return await self._deny(send, headers, 429, "prea multe schimbări de stare; încearcă peste un minut",
+                                    {"retry-after": str(int(wait))})
+        return await self._deny(send, headers, 403, "prin link-ul public se poate doar citi")
+
+    @staticmethod
+    async def _deny(send, headers, status: int, detail: str, extra: dict | None = None):
+        body = json.dumps({"detail": detail}).encode()
+        out = {"content-type": "application/json", "content-length": str(len(body)), "cache-control": "no-store",
+               **(extra or {})}
+        origin = headers.get("origin")
+        if origin and ORIGIN_RE.match(origin):   # ca site-ul să poată citi motivul refuzului
+            out.update({"access-control-allow-origin": origin, "vary": "Origin"})
+        await send({"type": "http.response.start", "status": status,
+                    "headers": [(k.encode(), v.encode()) for k, v in out.items()]})
+        await send({"type": "http.response.body", "body": body})
 
 
 def selected_cameras() -> list[str]:
@@ -104,7 +210,10 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="VISUALIZE engine", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Tunelul: doar citire (+ starea alertelor, cu limită). CORS: doar site-ul public și localhost.
+app.add_middleware(TunnelGuard)
+app.add_middleware(CORSMiddleware, allow_origin_regex=ORIGIN_RE.pattern, allow_methods=["GET", "POST", "OPTIONS"],
+                   allow_headers=["*"], expose_headers=["X-Blurred"], max_age=600)
 
 
 # ---------------------------------------------------------------- cine are voie
@@ -125,6 +234,8 @@ def _is_local(request: Request) -> bool:
       - `Host` e un nume al acestui calculator (nu un domeniu străin care arată spre el);
       - dacă browserul spune de unde vine cererea (`Origin`, `Sec-Fetch-Site`), e o pagină servită
         tot de aici, nu un site deschis întâmplător în același browser."""
+    if via_tunnel(request.headers):   # prin tunel conexiunea pare locală, dar nu e
+        return False
     client = request.client
     own = _own_hosts(request)
     if client is None or client.host not in own:
@@ -316,13 +427,29 @@ async def video(camera_id: str, overlay: int = 1):
 
 @app.websocket("/ws")
 async def ws(websocket: WebSocket):
+    """`?frames=1` (modul LIVE): pe lângă evenimente, un mesaj `scene` pe cameră (zonele) la conectare
+    și un mesaj `frame` la fiecare cadru procesat (chenarele cu ID, secunda din clip); `cameras=a,b`
+    le filtrează. Origine: doar site-ul public sau localhost; fără `Origin` (scripturi) doar local."""
+    origin = websocket.headers.get("origin")
+    if (origin and not ORIGIN_RE.match(origin)) or (not origin and via_tunnel(websocket.headers)):
+        await websocket.close(code=1008)
+        return
+    frames = websocket.query_params.get("frames") in ("1", "true")
+    only = {c for c in (websocket.query_params.get("cameras") or "").split(",") if c}
     await websocket.accept()
-    q = bus.subscribe()
+    q = bus.subscribe(frames=frames)
     try:
         for ev in bus.snapshot():  # un ecran nou are date imediat
             await websocket.send_json(ev)
+        if frames:
+            for ev in bus.scenes():
+                if not only or ev["camera_id"] in only:
+                    await websocket.send_json(ev)
         while True:
-            await websocket.send_json(await q.get())
+            ev = await q.get()
+            if only and ev["module"] == "live" and ev["camera_id"] not in only:
+                continue
+            await websocket.send_json(ev)
     except (WebSocketDisconnect, RuntimeError):
         pass
     finally:
