@@ -112,6 +112,43 @@ def test_toilets_cross_and_return_not_counted():
     assert _toilets_run([400, 390, 380, 370, 360, 350, 320, 280, 270, 300, 330, 350, 360, 370, 380, 390]) == 0
 
 
+
+ZB = ZoneSet.from_dict({"frame_size": [1920, 1080], "zones": [
+    {"id": "corridor", "type": "corridor", "polygon": [[0, 600], [1920, 600], [1920, 800], [0, 800]]},
+    {"id": "front", "type": "front", "polygon": [[800, 400], [1200, 400], [1200, 600], [800, 600]]},
+    {"id": "inside", "type": "inside", "polygon": [[800, 200], [1200, 200], [1200, 400], [800, 400]]}]})
+
+
+def _booth_run(path, dt=0.2):
+    from engine.modules.booth import BoothModule
+    mod = BoothModule("b", ZB, {}, lambda *a: None)
+    tm = TrackManager(ZB)
+    t = 0.0
+    for x, y in path:
+        mod.on_frame(tm.update([Track(1, box(x, y), 0.9)], t, 1000.0 + t, FS))
+        t += dt
+    for _ in range(10):
+        mod.on_frame(tm.update([], t, 1000.0 + t, FS))
+        t += dt
+    return mod.totals
+
+
+def test_booth_walker_is_only_passerby():
+    tot = _booth_run([(100 + 60 * i, 700) for i in range(28)])
+    assert (tot["passersby"], tot["stopped"], tot["entered"]) == (1, 0, 0), tot
+
+
+def test_booth_stop_with_jitter():
+    walk = [(400 + 60 * i, 700) for i in range(10)]
+    stand = [(1000 + (3 if i % 2 else -3), 500 + (2 if i % 3 else -2)) for i in range(30)]  # 6 s
+    tot = _booth_run(walk + stand + [(1000 + 60 * i, 700) for i in range(10)])
+    assert (tot["passersby"], tot["stopped"], tot["entered"]) == (1, 1, 0), tot
+
+
+def test_booth_entry_counts_as_stop_in_funnel():
+    tot = _booth_run([(1000, 700)] * 5 + [(1000, 300)] * 15)  # 3 s în stand
+    assert (tot["stopped"], tot["entered"], tot["direct_entries"]) == (1, 1, 1), tot
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
