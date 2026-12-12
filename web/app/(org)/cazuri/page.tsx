@@ -82,11 +82,12 @@ function liveHref(cameraId: string | null, fallback: string) {
 
 const fmt = (v: number) => v.toLocaleString("ro-RO", { maximumFractionDigits: 2 });
 
-/** Engine față de adevăr: „4 din 4 intrări prinse”; când engine-ul vede mai mult decât adevărul,
- *  „oameni în zonă (maxim): 4 față de 3” („4 din 3” n-ar avea sens). */
+/** Engine față de adevăr: „4 din 4 intrări prinse” la numărători; altfel (engine-ul vede mai mult decât
+ *  adevărul sau valori cu zecimale, ca un timp) „oameni în zonă (maxim): 4 față de 3”. */
 function accText(a: CaseAccuracy) {
   if (a.engine != null && a.truth != null) {
-    return a.engine <= a.truth ? `${fmt(a.engine)} din ${fmt(a.truth)} ${a.label}` : `${a.label}: ${fmt(a.engine)} față de ${fmt(a.truth)}`;
+    const count = Number.isInteger(a.engine) && Number.isInteger(a.truth) && a.engine <= a.truth;
+    return count ? `${fmt(a.engine)} din ${fmt(a.truth)} ${a.label}` : `${a.label}: ${fmt(a.engine)} față de ${fmt(a.truth)}`;
   }
   return `${fmt(a.value!)} ${a.label}`;
 }
