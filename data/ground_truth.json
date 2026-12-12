@@ -182,6 +182,46 @@
    ],
    "people_note": "YOLO vede în medie 54% din oamenii numărați de mână (se acoperă unii pe alții).",
    "verdict": "Pragul cerut (cel puțin 2 din 3 perechi și cel mult 2 plecări false) nu e atins de nicio variantă. laziz_demo.mp4 nu a fost tăiat din nou; la Laziz se afișează doar „cel puțin X oameni așteaptă” (count_departures false)."
+  },
+  "people_count_experiment": {
+   "date": "2026-12-12",
+   "tool": "engine/.venv/bin/python -m engine.tools.exp_queue_count (toate variantele: data/coada/exp_queue_count.json)",
+   "how": "21 de momente (la 10 s, 620–820 s), numărătoarea lui Luca 14–17 (media 14,9); eroare = |număr − Luca|; acuratețe = 1 − eroarea medie / media lui Luca",
+   "baseline_yolo26s_960": {
+    "mean": 8.2,
+    "mae": 6.7,
+    "accuracy": 0.55
+   },
+   "applied": {
+    "camera": "cam_queue_real",
+    "model": "yolo26m.pt",
+    "imgsz": 1280,
+    "conf": 0.25,
+    "people_memory_s": 3.0,
+    "experiment": {
+     "mean": 12.9,
+     "mae": 2.1,
+     "accuracy": 0.86
+    },
+    "verify_through_engine": {
+     "shown_mean": 13.0,
+     "mae": 2.4,
+     "accuracy": 0.84,
+     "proc_fps": 12.4,
+     "fps_with_4k_decode": 11.8
+    }
+   },
+   "most_accurate_not_applied": {
+    "variant": "cadre 4K pe bucăți 2×2 + cadrul întreg, yolo26s, fără tracker",
+    "mean": 14.8,
+    "mae": 1.2,
+    "accuracy": 0.92,
+    "detector_fps": {
+     "with_three_engines_on_gpu": 4.3,
+     "with_live_engine_only": 6.4
+    },
+    "why_not": "are nevoie de sursa 4K (clipul din demo e 1080p), de numărare pe detecții în modulul toilets (acum numără oameni urmăriți) și ar lua GPU-ul celorlalte camere"
+   }
   }
  }
 }

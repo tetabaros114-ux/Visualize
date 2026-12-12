@@ -211,6 +211,29 @@ def test_cluster_lost_inside_zone_not_counted():
     assert _cluster_run([(300, 400)] * 20, extra_empty=40) == 0
 
 
+def test_toilets_people_memory():
+    from engine.modules.toilets import ToiletsModule
+
+    def run(path, params, dt=0.2):
+        """path: câte o listă de (id, x, y) pe cadru. Întoarce `people_memory` la fiecare cadru."""
+        out = []
+        mod = ToiletsModule("t", ZS, {"queue_shape": "cluster", "every_s": 0.0, **params},
+                            lambda *a: out.append(a[-1]["people_memory"]))
+        tm = TrackManager(ZS)
+        for i, dets in enumerate(path):
+            mod.on_frame(tm.update([Track(k, box(x, y), 0.9) for k, x, y in dets], i * dt, 0, FS))
+        return out
+
+    both = [[(1, 200, 400), (2, 400, 400)]] * 10          # 2 s: doi oameni la coadă
+    hidden = [[(1, 200, 400)]] * 20                       # omul 2 e acoperit 4 s (YOLO nu-l mai vede)
+    mem = run(both + hidden, {"people_memory_s": 3.0})
+    assert mem[len(both) + 9] == 2, mem                   # după 2 s încă se numără
+    assert mem[-1] == 1, mem                              # după 4 s a ieșit din memorie
+    assert set(run(both + hidden, {})) == {None}          # implicit e oprită
+    leaves = [[(1, 200, 400), (2, 400 + 40 * i, 400)] for i in range(1, 6)]   # omul 2 iese din zonă, la vedere
+    assert run(both + leaves, {"people_memory_s": 3.0})[-1] == 1              # văzut afară: nu mai e ținut minte
+
+
 # zona Q1 = [100..500] × [100..500]; zona exclude X1 lipită de ea, la dreapta
 ZX = ZoneSet.from_dict({"frame_size": [1920, 1080], "zones": [
     {"id": "Q1", "type": "queue", "polygon": [[100, 100], [500, 100], [500, 500], [100, 500]]},

@@ -225,6 +225,8 @@
     "default_served_per_min": 1.8,
     "_default_served_per_min_sursa": "numărat manual de Luca, 6 plecări în 201 s (filmarea brută, 620–825 s)",
     "queue_shape": "cluster",
+    "people_memory_s": 3.0,
+    "_people_memory_s_sursa": "12 dec: un om văzut în Q1 în ultimele 3 s se numără în continuare, chiar dacă YOLO l-a pierdut în cadrul curent (oamenii se acoperă). Ales cu engine/tools/exp_queue_count.py pe 620–825 s, față de numărătoarea lui Luca (data/coada/exp_queue_count.json).",
     "count_departures": false,
     "_count_departures_sursa": "12 dec: regula de plecare (cluster) n-a trecut verificarea cu lista lui Luca pe 620–825 s (24 de plecări numărate față de 6 reale; 1 pereche din 3 prinsă, 22 false), deci la Laziz afișăm doar „cel puțin X oameni așteaptă”, fără plecări și fără timp estimat. Vezi data/ground_truth.json."
   }

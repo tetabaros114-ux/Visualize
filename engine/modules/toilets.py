@@ -5,7 +5,8 @@ de servire), emite (type "metric", module "toilets", zone_id = zona):
 
     { "people": 14,                 # cifra afișată
       "at_least": false,            # true = „cel puțin X” (coadă grămadă, YOLO subnumără)
-      "people_yolo": 8,             # oameni confirmați cu picioarele în zonă
+      "people_yolo": 8,             # oameni confirmați cu picioarele în zonă, văzuți în cadrul ăsta
+      "people_memory": 11,          # cu memoria scurtă (`people_memory_s`); null dacă e oprită
       "people_by_length": 14,       # estimarea după lungimea cozii (doar queue_shape "line")
       "served_total": 3,            # plecări de la începutul buclei
       "served_per_min": 1.9,        # ritmul folosit (implicit din params, apoi cel măsurat)
@@ -32,6 +33,9 @@ nou lângă el (`count_lost_after_exit`); linia de servire e opțională și se 
     pe axa cozii (de la linia de servire spre capăt), cel mai îndepărtat / `spacing_m` (în metri,
     dacă zona are `world_xy_m`), altfel proporțional cu `queue_capacity` (oameni în zona plină);
   - "cluster": doar YOLO, afișat „cel puțin X” (oamenii stau grămadă și se acoperă).
+`people_memory_s` > 0 (memorie scurtă, pentru orice formă): un om văzut în zonă în ultimele N
+secunde se numără în continuare, chiar dacă YOLO l-a pierdut în cadrul curent (acoperit de alții);
+iese din memorie imediat ce e văzut în afara zonei sau într-o zonă `exclude`.
 
 **Dubluri:** două plecări la < `dedup_s` (1,5 s) și < `dedup_px` (80 px) pe linie = una singură
 (același om cu track-ul rupt).
@@ -82,6 +86,7 @@ class _Queue:
         self.lost_pending: dict[int, tuple] = {}  # om ieșit și apoi pierdut → (t ieșire, ultimul picior, t pierdut)
         self.in_time: dict[int, float] = {}       # om → cât a stat în zonă (cumulat)
         self.people_ema: float | None = None
+        self.seen_in: dict[int, float] = {}       # om → ultima dată văzut în zonă (people_memory_s)
         self.last_emit = -1e9
         self.first_t: float | None = None
 
@@ -100,6 +105,7 @@ class ToiletsModule(Module):
         "count_disappear": None,     # None = da pentru "line", nu pentru "cluster"
         "disappear_px": 60.0,        # la 1920 px lățime
         "people_smooth_s": 2.0,
+        "people_memory_s": 0.0,      # > 0: omul văzut în zonă în ultimele N s se numără și dacă YOLO l-a pierdut acum
         "wait_smooth_s": 5.0,
         "count_departures": True,    # False = doar oamenii la coadă („cel puțin X”), fără plecări și fără timp estimat
         "count_lost_after_exit": True,   # cluster: False = omul pierdut de tracker înainte de termen nu se numără
@@ -224,10 +230,11 @@ class ToiletsModule(Module):
             # --- oameni la coadă
             in_zone = [per for per in ft.people if q.zone_id in per.zones]
             n_yolo = len(in_zone)
+            n_mem = self._with_memory(q, in_zone, ft) if p["people_memory_s"] else None
             n_len = None
             if shape == "line" and line is not None:
                 n_len = self._by_length(q, in_zone)
-            shown = max(n_yolo, n_len or 0)
+            shown = max(n_yolo, n_mem or 0, n_len or 0)
             a = 1.0 - np.exp(-ft.dt / p["people_smooth_s"]) if q.people_ema is not None else 1.0
             q.people_ema = shown if q.people_ema is None else q.people_ema + a * (shown - q.people_ema)
 
@@ -251,6 +258,7 @@ class ToiletsModule(Module):
                     "people": int(round(q.people_ema)),
                     "at_least": shape == "cluster",
                     "people_yolo": n_yolo,
+                    "people_memory": n_mem,
                     "people_by_length": n_len,
                     "served_total": q.served_total if counting else None,
                     "duplicates_merged": q.duplicates,
@@ -258,6 +266,20 @@ class ToiletsModule(Module):
                     "rate_source": source if counting else "off",
                     "est_wait_min": round(q.wait_ema, 1) if counting and q.wait_ema is not None else None,
                 })
+
+    def _with_memory(self, q: _Queue, in_zone: list, ft) -> int:
+        """Oamenii din zonă, cu memorie scurtă: cine a fost văzut în zonă în ultimele
+        `people_memory_s` secunde rămâne numărat, chiar dacă YOLO l-a pierdut în cadrul ăsta.
+        Iese din memorie imediat ce e văzut în afara zonei (sau într-o zonă `exclude`)."""
+        keep = float(self.params["people_memory_s"])
+        here = {per.id for per in in_zone}
+        visible = {per.id for per in ft.people} | {per.id for per in ft.tentative} | {per.id for per in ft.ignored}
+        for pid in [k for k, seen in q.seen_in.items()
+                    if (k in visible and k not in here) or not 0 <= ft.t - seen <= keep]:
+            del q.seen_in[pid]
+        for pid in here:
+            q.seen_in[pid] = ft.t
+        return len(q.seen_in)
 
     def _departures(self, q: _Queue, line, ft, px_scale: float, count_disappear: bool):
         p = self.params
