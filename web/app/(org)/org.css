@@ -13,10 +13,14 @@
   word-spacing: 0.06em;
   -webkit-font-smoothing: antialiased;
 }
-.org button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
-.org button:disabled { cursor: default; }
-.org a { color: inherit; text-decoration: none; }
-.org :focus-visible { outline: 2px solid var(--electric); outline-offset: 2px; }
+/* Resetările pe elemente stau în stratul „base” (ca preflight-ul Tailwind): așa, clasele Tailwind de pe
+   paginile scrise cu ele (Standuri, Aplicația fanilor, Ajutor) le pot schimba. */
+@layer base {
+  .org button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+  .org button:disabled { cursor: default; }
+  .org a { color: inherit; text-decoration: none; }
+  .org :focus-visible { outline: 2px solid var(--electric); outline-offset: 2px; }
+}
 .org .sp { flex: 1; }
 .org .row { display: flex; align-items: center; }
 .org .t2 { color: var(--o-text-2); }
@@ -123,6 +127,7 @@
 }
 .org .tb-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 16px; white-space: nowrap; }
 .org .tb-title svg { color: var(--o-text-2); }
+.org .tb-title .pop { font-weight: 400; font-size: 13px; }
 .org .ib.tb-menu { display: none; }
 .org .live {
   display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border-radius: 999px;
@@ -251,6 +256,7 @@
   font-size: 12.5px; line-height: 1.45; color: var(--o-text-2); text-align: left; white-space: normal; word-spacing: normal;
   animation: org-pop 0.25s var(--o-ease) both;
 }
+.org .pop.pl { left: -8px; right: auto; width: 320px; }
 @keyframes org-pop { from { opacity: 0; transform: translateY(-4px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 
 /* ============ GRAFICUL (bare cu capac, o singură culoare) ============ */
@@ -484,6 +490,20 @@
 @keyframes org-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) {
   .org *, .org *::before, .org *::after { animation: none !important; transition: none !important; }
+}
+
+/* ============ PAGINA AJUTOR ============ */
+.org .tbl td.hp-about { white-space: normal; padding-top: 12px; padding-bottom: 12px; line-height: 1.45; }
+.org .hp-row:hover td { background: #fafbfc; }
+@media (max-width: 767px) { .org .hp-tbl { min-width: 640px; } }
+
+/* ============ TIPĂRIRE („Descarcă raportul” de la Standuri): doar conținutul paginii ============ */
+@media print {
+  .org { display: block; height: auto; overflow: visible; background: #fff; }
+  .org .sidebar, .org .topbar, .org .acol, .org .menu-scrim { display: none !important; }
+  .org .main, .org .body { display: block; }
+  .org .content { overflow: visible; padding: 0; }
+  .org [data-anim] { animation: none; }
 }
 
 /* ============ ECRANE MAI MICI ============ */

@@ -4,19 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Bell,
   ChevronDown,
   ChevronRight,
   ChevronUp,
   ChevronsLeft,
   ChevronsUpDown,
-  LayoutDashboard,
   LifeBuoy,
   Menu,
   Music,
   Plus,
   Settings,
-  Store,
   Toilet,
   Users,
   Utensils,
@@ -32,23 +29,19 @@ import { useSystem } from "@/lib/history";
 import { anim, camStatus, fmt1, useOrg, type Zone } from "@/lib/org";
 import { PREF, usePref } from "@/lib/prefs";
 import { AlertsColumn } from "./AlertsPanel";
-import { Avatar, Dot, Seg } from "./bits";
+import { Avatar, Dot, InfoButton, Seg } from "./bits";
+import { HELP, ORG_PAGES, ROLES, type Page, type PageId } from "./pages";
 
-/* Cadrul platformei organizatorului (design v3 al lui Flo): meniul din stânga, bara de sus și
-   coloana „Alerte active” din dreapta (pe toate paginile, în afară de Alerte). */
+/* Cadrul comun al site-ului (design v3 al lui Flo): meniul din stânga, bara de sus și coloana
+   „Alerte active” din dreapta (doar pe paginile festivalului, în afară de Alerte și Ajutor).
+   Toate paginile stau aici, ca un singur produs: ce vede festivalul (Acasă … Camere), raportul pentru
+   sponsor (Standuri), widget-ul pentru fani (Aplicația fanilor) și Ajutorul. Controlul Fan / Festival /
+   Sponsor din bara de sus arată pentru cine e pagina deschisă. */
 
-type PageId = "acasa" | "alerte" | "multime" | "toalete" | "standuri" | "camere";
-export const ORG_PAGES: { id: PageId; href: string; label: string; Icon: Icon }[] = [
-  { id: "acasa", href: "/ops", label: "Acasă", Icon: LayoutDashboard },
-  { id: "alerte", href: "/ops/alerte", label: "Alerte", Icon: Bell },
-  { id: "multime", href: "/ops/multime", label: "Mulțime", Icon: Users },
-  { id: "toalete", href: "/ops/toalete", label: "Toalete", Icon: Toilet },
-  { id: "standuri", href: "/sponsor", label: "Standuri", Icon: Store },
-  { id: "camere", href: "/ops/camere", label: "Camere", Icon: Video },
-];
-
-function pageOf(pathname: string) {
-  return ORG_PAGES.filter((p) => p.id !== "standuri").find((p) => (p.href === "/ops" ? pathname === "/ops" : pathname.startsWith(p.href))) ?? ORG_PAGES[0];
+const under = (path: string, href: string) => path === href || path.startsWith(href + "/");
+function pageOf(pathname: string): Page {
+  if (under(pathname, HELP.href)) return HELP;
+  return ORG_PAGES.find((p) => (p.href === "/ops" ? pathname === "/ops" : under(pathname, p.href))) ?? ORG_PAGES[0];
 }
 
 export const zoneIcon = (z: Pick<Zone, "kind" | "type">): Icon =>
@@ -261,7 +254,13 @@ function Sidebar({ active, collapsed, onCollapse, onNavigate }: { active: PageId
           <span className="lbl">Setări</span>
           <span className="chev">{settings ? <ChevronDown size={16} strokeWidth={1.75} /> : <ChevronRight size={16} strokeWidth={1.75} />}</span>
         </button>
-        <Link href="/#cum" onClick={onNavigate} title={collapsed ? "Ajutor" : undefined}>
+        <Link
+          href={HELP.href}
+          onClick={onNavigate}
+          title={collapsed ? "Ajutor" : undefined}
+          className={active === "ajutor" ? "on" : ""}
+          aria-current={active === "ajutor" ? "page" : undefined}
+        >
           <LifeBuoy size={18} strokeWidth={1.75} />
           <span className="lbl">Ajutor</span>
           <span className="chev">
@@ -274,7 +273,7 @@ function Sidebar({ active, collapsed, onCollapse, onNavigate }: { active: PageId
 }
 
 /* ---------- bara de sus ---------- */
-function Topbar({ page, onMenu }: { page: (typeof ORG_PAGES)[number]; onMenu: () => void }) {
+function Topbar({ page, onMenu }: { page: Page; onMenu: () => void }) {
   const { connected, lastTs, now, running, shownCams } = useOrg(1000);
   const sys = useSystem().data;
   const camsOn = sys ? sys.cameras_running : running.length;
@@ -291,14 +290,15 @@ function Topbar({ page, onMenu }: { page: (typeof ORG_PAGES)[number]; onMenu: ()
       <div className="tb-title" {...anim(0)}>
         <I size={18} strokeWidth={1.75} />
         <h1 style={{ font: "inherit" }}>{page.label}</h1>
+        <InfoButton text={page.about} label={`ce vezi pe pagina ${page.label}`} align="left" />
       </div>
       <span className="sp" />
-      <nav className="roles" aria-label="Experiențe" {...anim(1)}>
-        <Link href="/fan">Fan</Link>
-        <Link href="/ops" className="on" aria-current="page">
-          Festival
-        </Link>
-        <Link href="/sponsor">Sponsor</Link>
+      <nav className="roles" aria-label="Pentru cine e pagina" {...anim(1)}>
+        {ROLES.map((r) => (
+          <Link key={r.id} href={r.href} className={r.id === page.role ? "on" : ""} aria-current={r.id === page.role ? "true" : undefined}>
+            {r.label}
+          </Link>
+        ))}
       </nav>
       <div className={`live ${connected ? "" : "off"}`} role="status" {...anim(2)}>
         <span className="ldot" aria-hidden />
@@ -343,7 +343,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     return () => void delete document.documentElement.dataset.status;
   }, [status]);
 
-  const col = page.id !== "alerte";
+  const col = page.role === "festival" && page.id !== "alerte" && page.id !== "ajutor";
   return (
     <div className="org" data-collapsed={collapsed} data-menu={menu ? "1" : "0"}>
       <Sidebar active={page.id} collapsed={collapsed === "1"} onCollapse={() => setCollapsed(collapsed === "1" ? "0" : "1")} onNavigate={() => setMenu(false)} />

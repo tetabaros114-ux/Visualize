@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { WIDGET_MSG, type WidgetMessage } from "@/components/FanEmbed";
 import { Bell, Calendar, ChevronLeft, Clock, EyeOff, House, Map as MapIcon, MapPin, Ticket, Users } from "@/components/icons";
 import PhoneFrame from "@/components/PhoneFrame";
-import { CARD_L, CONTAINER, LABEL } from "@/components/styles";
+import { CARD_L, LABEL } from "@/components/styles";
 import { BrandPattern } from "@/components/ui";
+import { anim } from "@/lib/org";
 
 /* Experiența fanului (/fan): widget-ul VISUALIZE în aplicația unui festival INVENTAT („Echovale”, fără
    numele sau logo-ul unui festival real), într-un telefon desenat în CSS, mare și centrat. Aplicația
@@ -199,7 +200,7 @@ function useFitScale(ref: React.RefObject<HTMLDivElement | null>) {
       const top = el.getBoundingClientRect().top + window.scrollY;
       const w = window.innerWidth;
       const byW = (w - 48) / 414;
-      const byH = w >= 1024 ? (window.innerHeight - top - 16) / 868 : 1;
+      const byH = w >= 1024 ? (window.innerHeight - top - 24) / 868 : 1; // 24 = marginea de jos a conținutului
       setScale(Math.max(0.6, Math.min(1, byW, byH)));
     };
     const id = requestAnimationFrame(fit);
@@ -223,52 +224,57 @@ const SEES = [
   { Icon: EyeOff, t: "Fără imagini și fără fețe: doar cifre" },
 ];
 
+/** Numărul unui pas, în cercul din cardurile cu cifre ale lui Flo (32 px, Polar, bordură fină). */
+const StepNo = ({ n }: { n: number }) => (
+  <span className="grid size-8 shrink-0 place-items-center rounded-full border border-o-line bg-polar text-[13px] font-semibold text-graphite">{n}</span>
+);
+
 export default function FanShowcase() {
   const phone = useRef<HTMLDivElement>(null);
   const scale = useFitScale(phone);
 
   return (
-    <main className={`${CONTAINER} grid gap-12 py-6 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:py-4`}>
-      <section className="flex max-w-[440px] flex-col gap-8 self-center">
-        <div>
-          <p className={`${LABEL} text-muted`}>Widget pentru aplicația festivalului</p>
-          <h1 className="mt-4 text-balance text-32 font-semibold tracking-[-0.02em]">
-            Cât aștepți și cât de aglomerat e, direct în aplicația festivalului.
-          </h1>
-          <p className="mt-4 text-pretty text-16 text-muted">
+    <div className="grid items-center gap-4 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      <section className={`${CARD_L} flex flex-col gap-6 p-6`} {...anim(0)}>
+        <div className="flex flex-col gap-2">
+          <p className="text-[13.5px] font-medium text-o-text-2">Widget pentru aplicația festivalului</p>
+          <h2 className="text-balance text-24 font-semibold tracking-[-0.02em]">Cât aștepți și cât de aglomerat e, direct în aplicația festivalului.</h2>
+          <p className="text-pretty text-14 text-o-text-2">
             Fanul nu descarcă nimic în plus: festivalul pune <span className="whitespace-nowrap">widget-ul VISUALIZE</span> în aplicația lui, iar cifrele vin live de la camere.
           </p>
         </div>
         <ol className="flex flex-col gap-4">
           {STEPS.map(({ t, d }, i) => (
             <li key={t} className="flex items-start gap-4">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-graphite text-14 font-semibold text-white">{i + 1}</span>
-              <p className="pt-1 text-16">
-                <span className="font-semibold">{t}</span> <span className="text-muted">{d}</span>
+              <StepNo n={i + 1} />
+              <p className="pt-1.5 text-14">
+                <span className="font-semibold">{t}</span> <span className="text-o-text-2">{d}</span>
               </p>
             </li>
           ))}
         </ol>
-        <p className="text-14 text-muted">Echovale e un festival inventat pentru demo.</p>
+        <p className="text-12 text-o-text-3">Echovale e un festival inventat pentru demo.</p>
       </section>
 
-      <div ref={phone} className="mx-auto lg:self-start">
+      <div ref={phone} className="mx-auto xl:self-start" {...anim(1)}>
         <PhoneFrame scale={scale} screenBg="#1D1D1F">
           <FestivalApp />
         </PhoneFrame>
       </div>
 
-      <section className="flex max-w-[440px] flex-col gap-6 self-center lg:justify-self-end">
-        <div className={`${CARD_L} p-6`}>
-          <p className={`${LABEL} text-muted`}>Integrare</p>
-          <h2 className="mt-2 text-20 font-semibold">Un rând de cod în aplicația festivalului</h2>
-          <pre className="mt-4 overflow-x-auto rounded-xl bg-graphite p-4 font-mono text-12 leading-relaxed text-polar">
+      <section className="flex flex-col gap-4">
+        <div className={`${CARD_L} flex flex-col gap-4 p-6`} {...anim(2)}>
+          <div className="flex flex-col gap-1">
+            <p className="text-[13.5px] font-medium text-o-text-2">Integrare</p>
+            <h2 className="text-16 font-semibold">Un rând de cod în aplicația festivalului</h2>
+          </div>
+          <pre className="overflow-x-auto rounded-xl bg-graphite p-4 font-mono text-12 leading-relaxed text-polar">
             {`<iframe src="https://<server>/embed/fan\n  ?view=card&accent=${ACCENT}"\n  width="100%"></iframe>`}
           </pre>
-          <ul className="mt-4 flex flex-col gap-2 text-14 text-muted">
+          <ul className="flex flex-col gap-2 text-[13px] text-o-text-2">
             <li>
               Ecranul întreg:{" "}
-              <a className="font-semibold text-graphite underline decoration-black/20 underline-offset-4 hover:decoration-graphite" href={`/embed/fan?view=full&accent=${ACCENT}`}>
+              <a className="font-semibold text-electric hover:underline hover:underline-offset-4" href={`/embed/fan?view=full&accent=${ACCENT}`}>
                 /embed/fan?view=full
               </a>
             </li>
@@ -280,18 +286,20 @@ export default function FanShowcase() {
             </li>
           </ul>
         </div>
-        <div className={`${CARD_L} p-6`}>
-          <p className={`${LABEL} text-muted`}>Ce vede fanul</p>
-          <ul className="mt-4 flex flex-col gap-4">
+        <div className={`${CARD_L} flex flex-col gap-4 p-6`} {...anim(3)}>
+          <p className="text-[13.5px] font-medium text-o-text-2">Ce vede fanul</p>
+          <ul className="flex flex-col gap-4">
             {SEES.map(({ Icon, t }) => (
-              <li key={t} className="flex items-start gap-3 text-14">
-                <Icon size={20} className="shrink-0 text-graphite" />
-                <span className="text-muted">{t}</span>
+              <li key={t} className="flex items-center gap-4 text-14">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full border border-o-line bg-polar text-graphite">
+                  <Icon size={15} strokeWidth={2} />
+                </span>
+                <span className="text-o-text-2">{t}</span>
               </li>
             ))}
           </ul>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

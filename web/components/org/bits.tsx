@@ -112,7 +112,7 @@ export function Seg<T extends string>({
 }
 
 /** „ⓘ”: explicația unei cifre, la apăsare (Esc sau click în afară o închid). */
-export function InfoButton({ text, label }: { text: string; label: string }) {
+export function InfoButton({ text, label, align = "right" }: { text: string; label: string; align?: "left" | "right" }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const box = useRef<HTMLSpanElement>(null);
@@ -134,7 +134,7 @@ export function InfoButton({ text, label }: { text: string; label: string }) {
         <Info size={16} strokeWidth={1.75} />
       </button>
       {open && (
-        <span id={id} role="note" className="pop">
+        <span id={id} role="note" className={align === "left" ? "pop pl" : "pop"}>
           {text}
         </span>
       )}

@@ -1,13 +1,14 @@
 "use client";
 
-import { LayoutGrid, Maximize2, Minimize2, Square } from "@/components/icons";
+import { useEffect, useRef, useState } from "react";
+import { LayoutGrid, Maximize2, Minimize2, RotateCcw, Square } from "@/components/icons";
 import { byImportance } from "@/components/org/AlertsPanel";
 import CamVideo from "@/components/org/CamVideo";
 import { BlurSwitch } from "@/components/org/Shell";
 import { Dot, SEP, Seg } from "@/components/org/bits";
 import { ConnNote } from "@/components/org/cards";
 import { SEV_DOT, SEV_WORD, isActive, kindWord, useAlerts, type Alert } from "@/lib/alerts";
-import type { BoothData, CrowdData, EngineEvent, ToiletsData } from "@/lib/engine";
+import { restartCamera, type BoothData, type CrowdData, type EngineEvent, type ToiletsData } from "@/lib/engine";
 import { anim, camStatus, formatDensity, useOrg } from "@/lib/org";
 import { setQuery, useQuery } from "@/lib/prefs";
 
@@ -84,6 +85,36 @@ function CamFoot({ alert, text, children }: { alert?: Alert; text: string; child
   );
 }
 
+/** „Repornește clipul” (vederea unei camere): clipul o ia de la început, iar totalurile camerei
+ *  (plecări, pâlnia standului, media densității) pornesc de la zero. Pentru prezentare: pornești clipul
+ *  exact când vorbești despre el. */
+function RestartClip({ id }: { id: string }) {
+  const [msg, setMsg] = useState("");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  const run = () => {
+    setMsg("Repornesc…");
+    restartCamera(id)
+      .then((r) => setMsg(r.ok ? "Clipul a pornit de la început" : "Nu a mers. Încearcă din nou."))
+      .catch(() => setMsg("Sistemul nu răspunde."))
+      .finally(() => {
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => setMsg(""), 5000);
+      });
+  };
+  return (
+    <>
+      <span className="t3 s12" role="status" aria-live="polite">
+        {msg}
+      </span>
+      <button type="button" className="btn btn-sm" onClick={run} disabled={msg === "Repornesc…"} title="Clipul o ia de la început; totalurile camerei pornesc de la zero">
+        <RotateCcw size={12} strokeWidth={2} />
+        Repornește clipul
+      </button>
+    </>
+  );
+}
+
 export default function CamerePage() {
   const { shownCams, latest, camLabel } = useOrg(1000);
   const alerts = useAlerts().filter(isActive).sort(byImportance);
@@ -148,6 +179,7 @@ export default function CamerePage() {
             </div>
             <CamFoot alert={alertOf(one.id)} text={summary(one, latest)}>
               {thirdParty(one) && <span className="t3 s12 credit">{thirdParty(one)}</span>}
+              {one.running && <RestartClip key={one.id} id={one.id} />}
               <button type="button" className="btn btn-sm" onClick={() => setQuery("cam", null)}>
                 <Minimize2 size={12} strokeWidth={2} />
                 Micșorează
