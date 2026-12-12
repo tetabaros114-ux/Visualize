@@ -78,6 +78,7 @@ class SafetyModule(Module):
         "fall_kp_conf": 0.5,           # încrederea minimă a umerilor și șoldurilor din pose
         "fall_drop_ratio": 0.7,        # coborâre bruscă: înălțimea chenarului a scăzut la cel mult atât...
         "fall_drop_s": 2.0,            # ...față de cel mai înalt chenar din același loc, în ultimele secunde
+        "fall_feet_near": 0.35,        # picioarele omului în picioare la cel mult atât × înălțimea lui de chenarul întins
         "fall_gap_s": 2.0,             # nevăzut la orizontală atât = s-a ridicat
         "fall_same_place": 0.6,        # același om = mijlocul trunchiului la cel mult atât × lungimea trunchiului
         "fall_resend_s": 2.0,          # cât de des se retrimite alerta cât timp e jos
@@ -188,7 +189,10 @@ class SafetyModule(Module):
         return float(np.linalg.norm(q - (a + u * ab))) * scale
 
     def _tallest_before(self, box, t: float) -> float:
-        """Cel mai înalt chenar care a fost în același loc în ultimele `fall_drop_s` (0 = niciunul)."""
+        """Cel mai înalt chenar care a fost în același loc în ultimele `fall_drop_s` (0 = niciunul).
+        „Același loc” = se suprapune cu chenarul omului întins (cel puțin 20% din cel mai mic dintre ele)
+        SAU picioarele lui erau la cel mult `fall_feet_near` × înălțimea lui de chenarul întins: cine
+        cade spre cameră ajunge cu tot corpul sub locul în care stătea, fără nicio suprapunere."""
         p = self.params
         h = box[3] - box[1]
         tallest = 0.0
@@ -196,10 +200,16 @@ class SafetyModule(Module):
             if not 0 < t - t0 <= float(p["fall_drop_s"]):
                 continue
             for b in boxes:
+                bh = b[3] - b[1]
                 iw = min(box[2], b[2]) - max(box[0], b[0])
                 ih = min(box[3], b[3]) - max(box[1], b[1])
-                if iw > 0 and ih > 0 and iw * ih >= 0.2 * min((b[2] - b[0]) * (b[3] - b[1]), (box[2] - box[0]) * h):
-                    tallest = max(tallest, b[3] - b[1])
+                same = iw > 0 and ih > 0 and iw * ih >= 0.2 * min((b[2] - b[0]) * bh, (box[2] - box[0]) * h)
+                if not same:
+                    fx = (b[0] + b[2]) / 2
+                    dx, dy = max(box[0] - fx, 0.0, fx - box[2]), max(box[1] - b[3], 0.0, b[3] - box[3])
+                    same = math.hypot(dx, dy) <= float(p["fall_feet_near"]) * bh
+                if same:
+                    tallest = max(tallest, bh)
         return tallest
 
     def _falls(self, ft):
@@ -282,7 +292,7 @@ class SafetyModule(Module):
                     c["near_since"] = None
             assisted = c["assisted"] if c["last"] != t else (
                 c["near_since"] is not None and t - c["near_since"] >= float(p["assist_seconds"]))
-            stay = t - c["first"]
+            stay = c["last"] - c["first"]   # cât a fost VĂZUT jos (nu și secundele de după ce s-a ridicat)
             if not c["alerted"]:
                 if c["dropped"] and stay >= float(p["fall_seconds"]):
                     c["alerted"], c["sent"], c["assisted"] = True, t, assisted

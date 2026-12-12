@@ -222,7 +222,7 @@ class CrowdModule(Module):
         if m is None:
             return None
         return {"speed": round(m["speed"], 3), "coherence": round(m["coherence"], 2),
-                "direction_deg": int(round(m["deg"])), "direction": self._dir_name(m["deg"])}
+                "direction_deg": int(round(m["deg"])) % 360, "direction": self._dir_name(m["deg"])}
 
     def _surge(self, ft, z, st):
         """Fluxul optic al zonei pe cadrul ăsta + regula de val (vezi docstring-ul modulului)."""
@@ -273,7 +273,7 @@ class CrowdModule(Module):
                 su["peak"], su["deg"] = max(su["peak"], speed), m["deg"]
             if t - st["over_last"] >= float(p["surge_end_s"]):
                 self._surge_end(z.id, st, st["over_last"])
-            elif t - su["sent"] >= float(p["surge_resend_s"]):
+            elif over and t - su["sent"] >= float(p["surge_resend_s"]):   # doar cât valul încă ține
                 su["sent"] = t
                 self.emit("alert", z.id, self._surge_data("update", st, t))
 
@@ -282,7 +282,7 @@ class CrowdModule(Module):
         d = st["data"] or {}
         return {"kind": "surge", "event": event, "duration_s": round(max(0.0, t - su["since"]), 1),
                 "speed": round(m["speed"], 3), "peak_speed": round(su["peak"], 3), "coherence": round(m["coherence"], 2),
-                "direction_deg": int(round(su["deg"])), "direction": self._dir_name(su["deg"]),
+                "direction_deg": int(round(su["deg"])) % 360, "direction": self._dir_name(su["deg"]),
                 "threshold": thr, "confidence": round(min(1.0, su["peak"] / (2 * thr)), 2) if thr > 0 else None,
                 "density": d.get("density"), "level": d.get("level"), "severity": "critical"}
 
