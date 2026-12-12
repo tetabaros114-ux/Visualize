@@ -1,4 +1,4 @@
-import { CircleCheck, ScanEye } from "@/components/icons";
+import { CircleCheck, CircleMinus, ScanEye } from "@/components/icons";
 import { CaseLive, CaseVideo } from "@/components/org/CaseParts";
 import { readCases, type CaseAccuracy, type CaseEval, type CaseOutput } from "@/lib/cases";
 
@@ -82,8 +82,12 @@ function liveHref(cameraId: string | null, fallback: string) {
 
 const fmt = (v: number) => v.toLocaleString("ro-RO", { maximumFractionDigits: 2 });
 
+/** Engine față de adevăr: „4 din 4 intrări prinse”; când engine-ul vede mai mult decât adevărul,
+ *  „oameni în zonă (maxim): 4 față de 3” („4 din 3” n-ar avea sens). */
 function accText(a: CaseAccuracy) {
-  if (a.engine != null && a.truth != null) return `${fmt(a.engine)} din ${fmt(a.truth)} ${a.label}`;
+  if (a.engine != null && a.truth != null) {
+    return a.engine <= a.truth ? `${fmt(a.engine)} din ${fmt(a.truth)} ${a.label}` : `${a.label}: ${fmt(a.engine)} față de ${fmt(a.truth)}`;
+  }
   return `${fmt(a.value!)} ${a.label}`;
 }
 
@@ -149,16 +153,20 @@ function CaseCard({ def, ev, k }: { def: Def; ev: CaseEval | null; k: number }) 
           {!working && ev.accuracy.length > 0 && (
             <div>
               <dt>Cât de precis</dt>
-              <dd className="cz-acc">
-                <CircleCheck size={16} strokeWidth={1.75} aria-hidden />
-                <span>
-                  {ev.accuracy.map((a, i) => (
-                    <span key={a.label}>
-                      {i > 0 && <span className="dotsep">·</span>}
-                      {accText(a)}
-                    </span>
-                  ))}
-                </span>
+              <dd>
+                {/* bifă verde doar unde engine-ul dă exact cât adevărul */}
+                <ul className="cz-acc">
+                  {ev.accuracy.map((a) => {
+                    const exact = a.engine != null && a.engine === a.truth;
+                    const off = a.engine != null && a.truth != null && a.engine !== a.truth;
+                    return (
+                      <li key={a.label} className={exact ? "ok" : off ? "off" : ""}>
+                        {exact ? <CircleCheck size={16} strokeWidth={1.75} aria-label="exact" /> : off ? <CircleMinus size={16} strokeWidth={1.75} aria-label="diferență" /> : <i aria-hidden />}
+                        {accText(a)}
+                      </li>
+                    );
+                  })}
+                </ul>
               </dd>
             </div>
           )}
