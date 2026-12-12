@@ -26,13 +26,13 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import cv2
-from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 
 from .bus import bus
 from .config import CONFIG, load_cameras, resolve_source
-from .pipeline import CameraPipeline, blur_people
+from .pipeline import CameraPipeline, blur_frame, blur_heads, blur_people
 
 log = logging.getLogger("visualize")
 CAMERAS = load_cameras()
@@ -134,7 +134,8 @@ async def ws(websocket: WebSocket):
 
 
 # ---------------------------------------------------------------- unealta de zone
-ZONE_TYPES = {"area", "queue", "service_line", "restricted", "corridor", "front", "inside", "crowd"}
+ZONE_TYPES = {"area", "queue", "service_line", "restricted", "corridor", "front", "inside", "crowd", "exclude"}
+LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 LINE_TYPES = {"service_line", "entry", "boundary", "count"}
 DIRECTIONS = {"up", "down", "left", "right"}
 CAMERA_ID_RE = re.compile(r"^[a-z0-9_]{1,64}$")
@@ -178,10 +179,10 @@ def _read_frame(cfg: dict, t: float):
     return img
 
 
-def _blur_for_preview(img):
-    """Pentru oameni reali: blur pe chenare (fundalul rămâne vizibil, ca să se poată desena zonele)."""
+def _preview_boxes(img, imgsz: int, conf: float) -> list:
+    """Chenarele oamenilor dintr-un singur cadru (fără tracking), pentru previzualizarea blurului."""
     global _preview_model
-    from .detector import DEVICE, Track, _INFER_LOCK  # noqa: PLC0415
+    from .detector import DEVICE, _INFER_LOCK  # noqa: PLC0415
     from ultralytics import YOLO  # noqa: PLC0415
 
     with _preview_lock:
@@ -189,23 +190,60 @@ def _blur_for_preview(img):
             from .config import MODELS  # noqa: PLC0415
             _preview_model = YOLO(str(MODELS / "yolo26s.pt"))
     with _INFER_LOCK:
-        r = _preview_model.predict(img, classes=[0], conf=0.15, imgsz=1280, device=DEVICE, verbose=False)[0]
-    tracks = [Track(None, tuple(map(float, b)), 1.0) for b in r.boxes.xyxy.cpu().numpy()]
-    blur_people(img, tracks)
-    return img
+        r = _preview_model.predict(img, classes=[0], conf=conf, imgsz=imgsz, device=DEVICE, verbose=False)[0]
+    return [tuple(map(float, b)) for b in r.boxes.xyxy.cpu().numpy()]
+
+
+def _blur_like_stream(img, cfg: dict, light: float | None = None):
+    """Cadrul blurat ca în fluxul afișat al camerei (`blur_people` din cameras.json). La "heads"
+    detecția se face cu aceleași setări ca în flux (imgsz, conf), ca previzualizarea să fie cinstită."""
+    from .config import CAMERA_DEFAULTS as D  # noqa: PLC0415
+    from .detector import Track  # noqa: PLC0415
+
+    mode = cfg.get("blur_people")
+    sigma = cfg.get("blur_sigma", D["blur_sigma"])
+    if mode == "full":
+        return blur_frame(img, sigma), "full"
+    if mode == "heads":
+        boxes = _preview_boxes(img, cfg.get("imgsz", D["imgsz"]), cfg.get("conf", D["conf"]))
+        lvl = cfg.get("blur_light_sigma", D["blur_light_sigma"]) if light is None else light
+        return blur_heads(img, boxes, lvl, cfg.get("blur_head_frac", D["blur_head_frac"]), sigma), "heads"
+    blur_people(img, [Track(None, b, 1.0) for b in _preview_boxes(img, 1280, 0.15)])
+    return img, "boxes"
 
 
 @app.get("/frame/{camera_id}")
-def frame(camera_id: str, t: float = 0.0):
+def frame(camera_id: str, request: Request, t: float = 0.0, raw: bool = False, light: float | None = None,
+          stream: bool = False):
+    """Un cadru din clipul camerei, la secunda t. Cadrul stă doar în memorie (nu se scrie pe disc,
+    `Cache-Control: no-store`).
+      - camerele cu oameni reali (`blur_people`): blurat ca în fluxul afișat;
+      - `raw=1`: NEBLURAT, pentru unealta de zone; doar pentru cereri de pe acest calculator
+        (localhost), altfel rămâne blurat;
+      - `light=<fracție din lățime>`: alt nivel al blurului ușor (pentru comparație, /tools/blur);
+      - `stream=1`: la mărimea și calitatea JPEG a fluxului afișat."""
     cfg = _camera_for_zones(camera_id)
     img = _read_frame(cfg, max(0.0, t))
+    blurred = "none"
     if cfg.get("blur_people"):
-        img = _blur_for_preview(img)
-    ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        local = request.client is not None and request.client.host in LOOPBACK
+        if not (raw and local):
+            if light is not None and not 0.0 <= light <= 0.05:
+                raise HTTPException(422, "light trebuie să fie între 0 și 0.05 (fracție din lățimea cadrului)")
+            img, blurred = _blur_like_stream(img, cfg, light)
+    quality = 90
+    if stream:
+        from .config import CAMERA_DEFAULTS as D  # noqa: PLC0415
+        sw = cfg.get("stream_width", D["stream_width"])
+        if sw and img.shape[1] > sw:
+            img = cv2.resize(img, (sw, int(img.shape[0] * sw / img.shape[1])), interpolation=cv2.INTER_AREA)
+        quality = cfg.get("jpeg_quality", D["jpeg_quality"])
+    ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])
     h, w = img.shape[:2]
     return Response(buf.tobytes(), media_type="image/jpeg",
                     headers={"Cache-Control": "no-store", "X-Frame-Width": str(w), "X-Frame-Height": str(h),
-                             "Access-Control-Expose-Headers": "X-Frame-Width, X-Frame-Height"})
+                             "X-Frame-Blur": blurred,
+                             "Access-Control-Expose-Headers": "X-Frame-Width, X-Frame-Height, X-Frame-Blur"})
 
 
 def _zones_path(camera_id: str) -> Path:

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { engineUrl } from "@/lib/engine";
 
 type Pt = [number, number];
-type ZoneType = "queue" | "corridor" | "front" | "inside" | "restricted" | "crowd" | "area";
+type ZoneType = "queue" | "corridor" | "front" | "inside" | "restricted" | "crowd" | "area" | "exclude";
 type LineType = "service_line" | "entry" | "boundary" | "count";
 type Dir = "up" | "down" | "left" | "right";
 type Zone = { id: string; type: ZoneType; polygon: Pt[]; area_m2?: number };
@@ -14,7 +14,7 @@ type Tool = { kind: "zone"; type: ZoneType } | { kind: "line"; type: LineType };
 
 const COLORS: Record<string, string> = {
   queue: "#ffc800", corridor: "#00c8ff", front: "#ffff00", inside: "#00ff00",
-  restricted: "#ff3030", crowd: "#ff00ff", area: "#c8c8c8", service_line: "#ffffff",
+  restricted: "#ff3030", crowd: "#ff00ff", area: "#c8c8c8", service_line: "#ffffff", exclude: "#a78bfa",
 };
 const TOOLS: { label: string; tool: Tool }[] = [
   { label: "Zonă queue", tool: { kind: "zone", type: "queue" } },
@@ -24,8 +24,9 @@ const TOOLS: { label: string; tool: Tool }[] = [
   { label: "Zonă inside", tool: { kind: "zone", type: "inside" } },
   { label: "Zonă restricted", tool: { kind: "zone", type: "restricted" } },
   { label: "Zonă crowd", tool: { kind: "zone", type: "crowd" } },
+  { label: "Zonă exclude", tool: { kind: "zone", type: "exclude" } },
 ];
-const PREFIX: Partial<Record<ZoneType, string>> = { queue: "Q", restricted: "R", crowd: "C", area: "A" };
+const PREFIX: Partial<Record<ZoneType, string>> = { queue: "Q", restricted: "R", crowd: "C", area: "A", exclude: "X" };
 const DIRS: { v: Dir; label: string }[] = [
   { v: "up", label: "sus ↑" }, { v: "down", label: "jos ↓" },
   { v: "left", label: "stânga ←" }, { v: "right", label: "dreapta →" },
@@ -176,7 +177,7 @@ export default function ZoneEditor() {
   const curColor = COLORS[tool.type];
 
   return (
-    <main className="flex w-full flex-col gap-4 p-4">
+    <main className="flex min-h-screen w-full flex-col gap-4 bg-graphite p-4 text-polar">
       <header className="flex flex-wrap items-center gap-4">
         <h1 className="text-xl font-bold">Zone · <span className="font-mono">{camera}</span></h1>
         <form
@@ -194,10 +195,13 @@ export default function ZoneEditor() {
         </form>
         {size && <span className="text-sm opacity-70">cadru {size[0]}×{size[1]} px</span>}
         {savedSize && size && (savedSize[0] !== size[0] || savedSize[1] !== size[1]) && (
-          <span className="text-sm text-red-500">
+          <span className="text-sm text-critical">
             Atenție: zonele salvate sunt pentru {savedSize[0]}×{savedSize[1]}
           </span>
         )}
+        <span className="text-sm opacity-60">
+          Cadrul e neblurat doar pe acest calculator (localhost) și nu se salvează pe disc.
+        </span>
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -222,7 +226,7 @@ export default function ZoneEditor() {
         <button onClick={deleteShape} className="rounded-md border border-current/30 px-3 py-1.5 text-sm">
           Șterge forma
         </button>
-        <button onClick={save} className="rounded-md bg-foreground px-4 py-1.5 text-sm font-semibold text-background">
+        <button onClick={save} className="rounded-md bg-electric px-4 py-1.5 text-sm font-semibold text-white">
           Salvează
         </button>
       </div>
@@ -231,6 +235,8 @@ export default function ZoneEditor() {
         {tool.kind === "zone" ? (
           <span className="opacity-80">
             Click pe fiecare colț al zonei <b>{tool.type}</b>, apoi „Închide forma” (sau click pe primul colț).
+            {tool.type === "exclude" &&
+              " Oamenii cu picioarele sau cu centrul chenarului în zona exclude sunt ignorați de toate modulele camerei."}
           </span>
         ) : (
           <span className="opacity-80">Două click-uri: capetele liniei de servire (în fața casei).</span>
@@ -239,7 +245,7 @@ export default function ZoneEditor() {
           <label className="flex items-center gap-2">
             oamenii trec linia spre casă în direcția
             <select value={dir} onChange={(e) => setDir(e.target.value as Dir)}
-              className="rounded border border-current/30 bg-background px-2 py-1">
+              className="rounded border border-current/30 bg-graphite px-2 py-1">
               {DIRS.map((d) => <option key={d.v} value={d.v}>{d.label}</option>)}
             </select>
           </label>
@@ -251,7 +257,7 @@ export default function ZoneEditor() {
               className="w-24 rounded border border-current/30 bg-transparent px-2 py-1" />
           </label>
         )}
-        {msg && <span className={msg.ok ? "text-green-500" : "text-red-500"}>{msg.text}</span>}
+        {msg && <span className={msg.ok ? "text-good" : "text-critical"}>{msg.text}</span>}
       </div>
 
       <div className="flex flex-wrap items-start gap-4">
@@ -260,7 +266,7 @@ export default function ZoneEditor() {
           // eslint-disable-next-line @next/next/no-img-element
           <img
             ref={imgRef}
-            src={`${engineUrl()}/frame/${camera}?t=${t}`}
+            src={`${engineUrl()}/frame/${camera}?t=${t}&raw=1`}
             alt={`Cadrul de la ${t} s`}
             className="block h-auto max-h-[78vh] w-auto max-w-full"
             onLoad={(e) => {
@@ -320,7 +326,7 @@ export default function ZoneEditor() {
               )}
             </svg>
           )}
-          {imgErr && <p className="p-4 text-red-500">{imgErr}</p>}
+          {imgErr && <p className="p-4 text-critical">{imgErr}</p>}
         </div>
 
         <aside className="min-w-56 text-sm">

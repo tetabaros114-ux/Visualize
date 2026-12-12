@@ -23,6 +23,7 @@ log = logging.getLogger("visualize")
 ZONE_COLORS = {
     "queue": (0, 200, 255), "restricted": (0, 0, 255), "corridor": (255, 200, 0),
     "front": (0, 255, 255), "inside": (0, 255, 0), "crowd": (255, 0, 255), "area": (200, 200, 200),
+    "exclude": (90, 90, 90),
 }
 STATUS_EVERY_S = 0.25
 
@@ -61,6 +62,62 @@ def blur_frame(img: np.ndarray, sigma_frac: float = 0.015) -> np.ndarray:
     return cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR)
 
 
+def head_rects(boxes, head_frac: float = 0.30, min_w_frac: float = 0.6):
+    """Dreptunghiul capului pentru fiecare chenar: partea de sus `head_frac` din înălțime, dar cel
+    puțin `min_w_frac` × lățimea chenarului (la oamenii din care se vede doar bustul, 30% din chenar
+    ar acoperi doar fruntea), cu puțină margine în lateral și deasupra."""
+    out = []
+    for x1, y1, x2, y2 in boxes:
+        bw, bh = x2 - x1, y2 - y1
+        if bw < 2 or bh < 2:
+            continue
+        hh = min(bh, max(head_frac * bh, min_w_frac * bw))
+        out.append((x1 - 0.08 * bw, y1 - 0.1 * hh, x2 + 0.08 * bw, y1 + hh))
+    return out
+
+
+def blur_heads(img: np.ndarray, boxes, light_sigma: float = 0.0035, head_frac: float = 0.30,
+               strong_sigma: float = 0.015, min_w_frac: float = 0.6) -> np.ndarray:
+    """Blurul pentru oameni reali în fluxul afișat: un blur UȘOR pe tot cadrul (sigma =
+    `light_sigma` × lățimea; fețele ratate de YOLO nu se recunosc, dar scena se vede) + un blur
+    PUTERNIC (ca la "full") pe capul fiecărui om detectat, cu margini moi."""
+    h, w = img.shape[:2]
+    sl = light_sigma * w
+    if sl >= 3:    # pe cadrul micșorat de 2 ori: același rezultat, de ~4 ori mai repede
+        small = cv2.GaussianBlur(cv2.resize(img, (w // 2, h // 2), interpolation=cv2.INTER_AREA), (0, 0), sl / 2)
+        light = cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR)
+    elif sl > 0:
+        light = cv2.GaussianBlur(img, (0, 0), sl)
+    else:
+        light = img
+    rects = head_rects(boxes, head_frac, min_w_frac)
+    if not rects:
+        return light.copy() if light is img else light
+    strong = blur_frame(img, strong_sigma)
+    k = 4                                   # masca se face la 1/4 din rezoluție
+    feather = max(1.5, 0.004 * w / k)       # marginea moale (~8 px la 1080p)
+    mh, mw = h // k + 1, w // k + 1
+    mask = np.zeros((mh, mw), np.uint8)
+    grow = 2 * feather                      # capul rămâne acoperit complet după înmuierea marginii
+    for x1, y1, x2, y2 in rects:
+        cv2.rectangle(mask, (int(x1 / k - grow), int(y1 / k - grow)),
+                      (int(np.ceil(x2 / k + grow)), int(np.ceil(y2 / k + grow))), 255, -1)
+    mask = cv2.GaussianBlur(mask, (0, 0), feather)
+    out = light.copy()
+    m = int(np.ceil(4 * feather + grow)) * k   # cât se întinde masca în jurul fiecărui cap
+    for x1, y1, x2, y2 in rects:
+        ax1, ay1 = max(0, int(x1) - m) // k * k, max(0, int(y1) - m) // k * k
+        ax2, ay2 = min(w, int(x2) + m), min(h, int(y2) + m)
+        if ax2 - ax1 < k or ay2 - ay1 < k:
+            continue
+        sub = mask[ay1 // k:ay1 // k + (ay2 - ay1 + k - 1) // k, ax1 // k:ax1 // k + (ax2 - ax1 + k - 1) // k]
+        a = cv2.resize(sub, (sub.shape[1] * k, sub.shape[0] * k), interpolation=cv2.INTER_LINEAR)
+        a = (a[:ay2 - ay1, :ax2 - ax1].astype(np.float32) / 255.0)[..., None]
+        roi = (slice(ay1, ay2), slice(ax1, ax2))
+        out[roi] = (strong[roi] * a + light[roi] * (1.0 - a) + 0.5).astype(np.uint8)
+    return out
+
+
 def _label(out, text, org, scale, bg, fg=(0, 0, 0)):
     th_ = max(1, int(scale))
     (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.5 * scale, th_)
@@ -70,11 +127,17 @@ def _label(out, text, org, scale, bg, fg=(0, 0, 0)):
 
 
 def draw(img: np.ndarray, ft: FrameTracks | None, detections: list[Track], zones: ZoneSet | None,
-         blur=False, blur_sigma: float = 0.015, line_counts: dict | None = None) -> np.ndarray:
-    """Cadrul afișat: blur (False | True/"boxes" | "full"), zonele cu numărul de oameni din ele,
-    liniile cu direcția și trecerile, chenarele oamenilor (ID-ul lipit; gri = încă sub 1 s)."""
+         blur=False, blur_sigma: float = 0.015, line_counts: dict | None = None,
+         blur_boxes=None, blur_light: float = 0.0035, blur_head_frac: float = 0.30) -> np.ndarray:
+    """Cadrul afișat: blur (False | True/"boxes" | "full" | "heads"), zonele cu numărul de oameni din
+    ele, liniile cu direcția și trecerile, chenarele oamenilor (ID-ul lipit; gri = încă sub 1 s).
+    "heads" = blur puternic pe capete (`blur_boxes`: chenarele de acum + cele pierdute de curând)
+    + blur ușor pe tot cadrul."""
     if blur == "full":
         out = blur_frame(img, blur_sigma)
+    elif blur == "heads":
+        boxes = blur_boxes if blur_boxes is not None else [d.box for d in detections]
+        out = blur_heads(img, boxes, blur_light, blur_head_frac, blur_sigma)
     else:
         out = img.copy()
         if blur:
@@ -91,8 +154,12 @@ def draw(img: np.ndarray, ft: FrameTracks | None, detections: list[Track], zones
             poly = np.array(z.polygon, dtype=np.int32)
             col = ZONE_COLORS.get(z.type, (200, 200, 200))
             cv2.polylines(out, [poly], True, col, max(1, int(2 * scale)), cv2.LINE_AA)
-            n = sum(1 for p in people if z.id in p.zones)
             top = min(z.polygon, key=lambda q: q[1])
+            if z.type == "exclude":  # oamenii de aici sunt ignorați de module (fără chenar)
+                n = sum(1 for p in (ft.ignored if ft else []) if p.hidden == z.id)
+                _label(out, f"{z.id}: {n} ignorati", (top[0], top[1] + 22 * scale), scale, col, (255, 255, 255))
+                continue
+            n = sum(1 for p in people if z.id in p.zones)
             _label(out, f"{z.id}: {n}", (top[0], top[1] + 22 * scale), scale, col)
         for ln in zones.lines:
             a, b = (int(ln.a[0]), int(ln.a[1])), (int(ln.b[0]), int(ln.b[1]))
@@ -130,6 +197,7 @@ class Processor:
         self.tracker = PersonTracker(cfg["model"], cfg["imgsz"], cfg["conf"])
         self._pending_zones = None
         self._full_reset = False
+        self._head_hold: dict[int, tuple] = {}  # id ByteTrack → (chenar, când l-am văzut ultima dată)
         self._apply_zones(load_zones(cfg.get("zones") or self.id))
         self.gen = None
         self.last_ft: FrameTracks | None = None
@@ -162,7 +230,19 @@ class Processor:
             self.modules.append(cls(self.id, self.zones, params, self._emit))
         self.line_counts: dict[str, int] = {}
 
+    def _blur_boxes(self, detections: list[Track], t: float) -> list:
+        """Chenarele ale căror capete se blurează: toate detecțiile de acum + cele dispărute de mai
+        puțin de `blur_hold_s` (YOLO pierde des oameni un cadru-două în mulțime; capul rămâne blurat)."""
+        hold = float(self.cfg.get("blur_hold_s", 0.7))
+        for d in detections:
+            if d.track_id is not None:
+                self._head_hold[d.track_id] = (d.box, t)
+        self._head_hold = {k: v for k, v in self._head_hold.items() if 0 <= t - v[1] <= hold}
+        seen = {d.track_id for d in detections}
+        return [d.box for d in detections] + [v[0] for k, v in self._head_hold.items() if k not in seen]
+
     def reset(self):
+        self._head_hold = {}
         self.tracks.reset()
         for m in self.modules:
             m.reset()
@@ -196,8 +276,10 @@ class Processor:
         self.last_ft = ft
         out = None
         if render:
-            out = draw(image, ft, detections, ft.zones, self.cfg["blur_people"], self.cfg["blur_sigma"],
-                       self.line_counts)
+            cfg = self.cfg
+            boxes = self._blur_boxes(detections, t) if cfg["blur_people"] == "heads" else None
+            out = draw(image, ft, detections, ft.zones, cfg["blur_people"], cfg["blur_sigma"], self.line_counts,
+                       boxes, cfg["blur_light_sigma"], cfg["blur_head_frac"])
         return ft, out
 
 

@@ -1,5 +1,5 @@
 {
-  "_doc": "Toate sursele din demo sunt clipuri rulate în buclă la viteză reală. fps: dacă e dat, înlocuiește fps-ul din fișier (clipurile Blender sunt animate la 24 fps, dar scrise ca 30 fps). start_s/end_s: bucla rulează între ele. zones: alt fișier de zone (config/zones/<zones>.json), dacă mai multe camere au același unghi. blur_people: \"boxes\" = blur doar pe chenarele detectate (scapă cine nu e detectat), \"full\" = tot cadrul pixelat, cu chenarele desenate peste (pentru oameni reali).",
+  "_doc": "Toate sursele din demo sunt clipuri rulate în buclă la viteză reală. fps: dacă e dat, înlocuiește fps-ul din fișier (clipurile Blender sunt animate la 24 fps, dar scrise ca 30 fps). start_s/end_s: bucla rulează între ele. zones: alt fișier de zone (config/zones/<zones>.json), dacă mai multe camere au același unghi. blur_people: \"boxes\" = blur doar pe chenarele detectate (scapă cine nu e detectat); \"full\" = tot cadrul cu un Gaussian puternic; \"heads\" (oameni reali, demo) = blur puternic pe capul fiecărui om detectat (partea de sus blur_head_frac din chenar, ținut blur_hold_s după ce YOLO pierde omul) + blur ușor pe tot cadrul (blur_light_sigma, fracție din lățime).",
   "cameras": [
     {
       "id": "cam_queue_few",
@@ -42,11 +42,12 @@
       "start_s": 0,
       "loop": true,
       "demo": true,
-      "blur_people": "full",
+      "blur_people": "heads",
       "credit": "Filmare proprie, cu acordul localului",
       "_doc": "Secundele 1180–1230 din filmarea brută (20 s de intrare + fereastra 20:00–20:30, 4 plecări). Pe ecran: timpul estimat (oameni / ritm); timpul măsurat direct NU se afișează (track-uri rupte în mulțimea densă).",
       "public_name": "Food court · ridicarea comenzilor",
-      "public_kind": "food"
+      "public_kind": "food",
+      "blur_light_sigma": 0.0035
     },
     {
       "id": "cam_queue_real",
@@ -61,8 +62,9 @@
       ],
       "loop": false,
       "demo": false,
-      "blur_people": "full",
-      "_doc": "Originalul 4K nu intră în proiect; cadrele se micșorează la 1080p, ca zonele să fie în pixelii lui laziz_demo.mp4. Folosit doar pentru desenat zone și analize."
+      "blur_people": "heads",
+      "_doc": "Originalul 4K nu intră în proiect; cadrele se micșorează la 1080p, ca zonele să fie în pixelii lui laziz_demo.mp4. Folosit doar pentru desenat zone și analize.",
+      "blur_light_sigma": 0.0035
     },
     {
       "id": "cam_booth",

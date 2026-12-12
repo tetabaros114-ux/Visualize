@@ -209,6 +209,67 @@ def test_cluster_short_exit_and_return_not_counted():
 def test_cluster_lost_inside_zone_not_counted():
     assert _cluster_run([(300, 400)] * 20, extra_empty=40) == 0
 
+
+# zona Q1 = [100..500] × [100..500]; zona exclude X1 lipită de ea, la dreapta
+ZX = ZoneSet.from_dict({"frame_size": [1920, 1080], "zones": [
+    {"id": "Q1", "type": "queue", "polygon": [[100, 100], [500, 100], [500, 500], [100, 500]]},
+    {"id": "X1", "type": "exclude", "polygon": [[500, 100], [900, 100], [900, 500], [500, 500]]}]})
+
+
+def test_exclude_zone_hides_person_from_modules():
+    tm = TrackManager(ZX)
+    t, ft = 0.0, None
+    for _ in range(10):  # 2 s în coadă
+        ft = tm.update([Track(1, box(300, 400), 0.9)], t, 0, FS)
+        t += 0.2
+    assert [p.id for p in ft.people] == [1] and ft.people[0].zones == {"Q1"}
+    ft = tm.update([Track(1, box(700, 400), 0.9)], t, 0, FS)  # pășește în zona exclude
+    assert ft.people == [] and [p.hidden for p in ft.ignored] == ["X1"]
+    assert [(p.id, z) for p, z, _ in ft.exited] == [(1, "Q1")] and ft.ended == []  # ieșire reală, nu pierdut
+    ft = tm.update([Track(1, box(300, 400), 0.9)], t + 0.2, 0, FS)  # se întoarce: același om
+    assert [p.id for p in ft.people] == [1] and [(p.id, z) for p, z in ft.entered] == [(1, "Q1")]
+
+
+def test_exclude_by_box_center():
+    # picioarele în afara zonei exclude, dar centrul chenarului în ea (om aplecat peste tejghea)
+    zs = ZoneSet.from_dict({"frame_size": [1920, 1080], "zones": [
+        {"id": "X1", "type": "exclude", "polygon": [[200, 300], [400, 300], [400, 380], [200, 380]]}]})
+    assert zs.excluded_by((280, 300, 320, 400)) == "X1"      # centrul (300, 350) e în zonă
+    assert zs.excluded_by((280, 290, 320, 370)) == "X1"      # piciorul (300, 370) e în zonă
+    assert zs.excluded_by((280, 400, 320, 500)) is None
+
+
+def test_cluster_exit_into_exclude_counts_after_hold():
+    from engine.modules.toilets import ToiletsModule
+
+    def run(seconds_in_exclude, come_back):
+        mod = ToiletsModule("t", ZX, {"queue_shape": "cluster"}, lambda *a: None)
+        tm = TrackManager(ZX)
+        t = 0.0
+        path = [(300, 400)] * 15 + [(700, 400)] * int(seconds_in_exclude / 0.2) + ([(300, 400)] * 30 if come_back else [])
+        for pt in path:
+            mod.on_frame(tm.update([Track(1, box(*pt), 0.9)], t, 0, FS))
+            t += 0.2
+        return mod.queues["Q1"].served_total
+
+    assert run(6, come_back=False) == 1   # a plecat din coadă la tejghea și a rămas acolo
+    assert run(2, come_back=True) == 0    # a stat 2 s la tejghea și s-a întors la coadă
+
+
+def test_blur_heads_strong_on_head_light_elsewhere():
+    import numpy as np
+    from engine.pipeline import blur_heads
+    rng = np.random.default_rng(0)
+    img = rng.integers(0, 256, (540, 960, 3), dtype=np.uint8)   # zgomot: orice blur îi scade dispersia
+    b = (400, 100, 520, 500)                                     # om în picioare
+    out = blur_heads(img, [b], light_sigma=0.0035, head_frac=0.30)
+    head = out[110:210, 410:510].std()      # în primele 30% din chenar
+    body = out[320:480, 410:510].std()      # restul chenarului: doar blurul ușor
+    far = out[320:480, 700:900].std()
+    assert head < 0.35 * body, (head, body)
+    assert abs(body - far) < 0.15 * far and far < 0.6 * img.std(), (body, far, img.std())
+    assert out.shape == img.shape and out.dtype == np.uint8
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

@@ -33,6 +33,7 @@ Se completează pe parcursul hackathonului.
 - 12 dec: modulul `engine/modules/toilets.py` și `engine/tools/eval_toilets.py` au fost generate cu Claude Code.
 - 12 dec: modulul `engine/modules/booth.py` și `engine/tools/eval_booth.py` au fost generate cu Claude Code.
 - 12 dec: scheletul web (`web/app/(screens)/`, `/fan`, `/embed/fan`, `/sponsor`, `web/components/`) a fost generat cu Claude Code, după brief-ul de design și kitul de brand al lui Flo.
+- 12 dec: zonele `exclude`, blurul pe capete (`blur_heads` în `engine/pipeline.py`) și pagina `/tools/blur` au fost generate cu Claude Code. Cadrele neblurate ale filmării reale se văd doar local, în unealta de zone; nu au fost date unui instrument AI.
 - (de completat pe parcurs)
 
 ## Filmări cu oameni

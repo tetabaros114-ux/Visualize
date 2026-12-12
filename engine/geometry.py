@@ -134,6 +134,16 @@ class ZoneSet:
     def zones_of(self, p: Point) -> list[str]:
         return [z.id for z in self.zones if z.contains(p)]
 
+    def excluded_by(self, box) -> str | None:
+        """Zona `exclude` în care cade chenarul (punctul de jos-centru SAU centrul chenarului), sau None.
+        Oamenii din zonele exclude sunt ignorați de toate modulele camerei."""
+        x1, y1, x2, y2 = box
+        foot, center = ((x1 + x2) / 2, y2), ((x1 + x2) / 2, (y1 + y2) / 2)
+        for z in self.zones:
+            if z.type == "exclude" and (z.contains(foot) or z.contains(center)):
+                return z.id
+        return None
+
     def by_type(self, ztype: str) -> list[Zone]:
         return [z for z in self.zones if z.type == ztype]
 

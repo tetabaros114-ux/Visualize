@@ -17,7 +17,10 @@ CAMERA_DEFAULTS = {
     "imgsz": 960,
     "conf": 0.25,
     "blur_people": False,
-    "blur_sigma": 0.015,    # blur "full": sigma Gaussian, ca fracție din lățimea cadrului
+    "blur_sigma": 0.015,    # blurul puternic ("full" și capetele la "heads"): sigma, ca fracție din lățimea cadrului
+    "blur_light_sigma": 0.0035,  # "heads": blurul ușor pe tot cadrul (fracție din lățime)
+    "blur_head_frac": 0.30,      # "heads": capul = partea de sus a chenarului (fracție din înălțime)
+    "blur_hold_s": 0.7,          # "heads": capul rămâne blurat atât după ce YOLO pierde omul
     "stream_width": 1280,   # lățimea fluxului MJPEG
     "jpeg_quality": 75,
     "resize_to": None,      # [w, h]: cadrele se micșorează la rezoluția asta (ex. 4K → 1080p)

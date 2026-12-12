@@ -46,6 +46,7 @@ class Person:
     line_side: dict[str, int] = field(default_factory=dict)  # linie → partea stabilă (-1 / +1)
     line_cand: dict[str, tuple[int, float]] = field(default_factory=dict)  # linie → (partea nouă, din când)
     raw_ids: list[int] = field(default_factory=list)
+    hidden: str | None = None  # zona `exclude` în care e acum (modulele nu-l văd), altfel None
 
     @property
     def age(self) -> float:
@@ -70,6 +71,7 @@ class FrameTracks:
     gen: int = 0                     # bucla clipului (crește la buclă / repornire)
     people_total: int = 0            # oameni confirmați de la începutul buclei
     stitched: int = 0                # câte track-uri rupte au fost lipite
+    ignored: list[Person] = field(default_factory=list)  # văzuți acum în zone `exclude` (nu apar în people)
 
 
 class TrackManager:
@@ -116,13 +118,27 @@ class TrackManager:
             self.raw_to_person[tr.track_id] = pid
             seen[pid] = tr
 
-        crossings, entered, exited, out_people, tentative = [], [], [], [], []
+        crossings, entered, exited, out_people, tentative, ignored = [], [], [], [], [], []
+        has_exclude = any(z.type == "exclude" for z in zones.zones)
         for pid, tr in seen.items():
             per = self.people[pid]
             if tr.track_id not in per.raw_ids:
                 per.raw_ids.append(tr.track_id)
             per.box, per.foot, per.conf, per.last_t = tr.box, tr.foot, tr.conf, t
             per.history.append((t, *tr.foot))
+
+            # zonă `exclude`: omul rămâne urmărit (îl recunoaștem când iese), dar modulele nu-l văd.
+            # Zonele în care era se închid ca ieșiri reale (a plecat din ele, nu l-am pierdut).
+            per.hidden = zones.excluded_by(tr.box) if has_exclude else None
+            if per.hidden:
+                for z in per.zones:
+                    stay = t - per.zone_enter_t.pop(z, t)
+                    if per.confirmed:
+                        exited.append((per, z, stay))
+                per.zones = set()
+                per.line_cand.clear()
+                ignored.append(per)
+                continue
 
             # treceri de linie, cu bandă de toleranță (vezi docstring-ul modulului)
             band = self.band_px * px_scale
@@ -185,7 +201,7 @@ class TrackManager:
                     ended.append(per)
 
         return FrameTracks(t, wall, dt, out_people, tentative, crossings, entered, exited, ended,
-                           zones, frame_size, image, gen, self.total_people, self.stitched)
+                           zones, frame_size, image, gen, self.total_people, self.stitched, ignored)
 
     def _stitch(self, tr: Track, t: float, px_scale: float, exclude: set[int]) -> int:
         """ID nou de la ByteTrack: e cineva pierdut recent, foarte aproape? Altfel, om nou."""
