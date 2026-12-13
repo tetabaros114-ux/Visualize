@@ -136,6 +136,17 @@ def draw_hud(img: np.ndarray, lines: list[str], banners: list[tuple[str, tuple]]
         y += th + int(28 * s)
 
 
+def draw_credit(img: np.ndarray, text: str):
+    """Sursa filmării, mic, în colțul din dreapta-sus (clipurile care nu sunt ale noastre cer creditul lângă ele)."""
+    s = img.shape[1] / 1280
+    text = text.translate(str.maketrans("țăâîșȚĂÂÎȘ", "taaisTAAIS"))
+    (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.45 * s, max(1, int(s)))
+    x, y = img.shape[1] - tw - int(10 * s), int(8 * s) + th
+    box = img[y - th - int(6 * s):y + int(7 * s), x - int(8 * s):]
+    box[:] = (box * 0.3).astype(np.uint8)
+    cv2.putText(img, text, (x, y), cv2.FONT_HERSHEY_SIMPLEX, 0.45 * s, (235, 235, 235), max(1, int(s)), cv2.LINE_AA)
+
+
 MINT, YELLOW, CORAL = (162, 213, 57), (106, 212, 245), (116, 97, 255)   # BGR, culorile de stare ale lui Flo
 
 
@@ -909,7 +920,9 @@ class Real(Case):
     QUEUE_CAM, QUEUE_ZONE, CROWD_CAM = "cam_queue_real", "Q1", "cam_crowd"
     LEAD_S = 10.0                      # engine-ul pornește cu 10 s înaintea primului moment numărat
     VIDEO_QUEUE = (720.0, 750.0)       # ce parte din coadă intră în video (14 oameni, apoi 17)
-    BLUR_MAX = 0.1                     # video-ul se scrie doar dacă 95% din capete au claritatea sub 10% din sursă
+    # video-ul se scrie doar dacă 95% din capete au rămas cu sub 10% din claritatea lor din sursă ȘI niciun cap
+    # nu a rămas mai clar de 10% din claritatea mediană a capetelor din sursă
+    BLUR_MAX = 0.1
     CROWD_VIDEO_START = 21.0           # cadrul fix al intersecției începe la 20,8 s; cifrele se iau pe 25–30,6 s
     CROP = {"heads_by_hand": 37, "yolo": 13,
             "source": "un decupaj din intersecție, numărat de mână de Claude Code pe 12 dec (CLAUDE.md)"}
@@ -937,7 +950,8 @@ class Real(Case):
         qclip = probe(resolve_source(qcfg["source"]))
         qstep = max(1, round(qclip["fps_file"] / qcfg["proc_fps"]))
         vid = Video(parts[0], qclip["fps_file"] / qstep, crf=20) if video else None
-        sharp_heads, sharp_all, state = [], [], {"unblurred": 0}
+        sharp_heads, sharp_all, src_heads, after_heads, state = [], [], [], [], {"unblurred": 0}
+        qcredit, ccredit = cams[self.camera_id].get("credit"), ccfg.get("credit")
 
         def on_queue(frame, t, ft, out, proc):
             proc.want_plain = True
@@ -956,12 +970,16 @@ class Real(Case):
             for x1, y1, x2, y2 in head_rects(proc.last_blur_boxes or [], proc.cfg["blur_head_frac"]):
                 x1, y1, x2, y2 = (int(max(0, v)) for v in (x1 + 2, y1 + 2, x2 - 2, y2 - 2))
                 if x2 - x1 >= 8 and y2 - y1 >= 8:
-                    a = lap(raw[y1:y2, x1:x2])
+                    a, b = lap(raw[y1:y2, x1:x2]), lap(plain[y1:y2, x1:x2])
                     if a > 0:
-                        sharp_heads.append(lap(plain[y1:y2, x1:x2]) / a)
+                        sharp_heads.append(b / a)
+                        src_heads.append(a)
+                        after_heads.append(b)
             if vid is not None:
                 draw_hud(out, [f"ADEVAR (numarat de mana)  {hand(t)} oameni asteapta",
                                f"ENGINE  cel putin {shown} oameni asteapta"], [])
+                if qcredit:
+                    draw_credit(out, qcredit)
                 vid.write(out)
 
         t0 = time.time()
@@ -980,14 +998,22 @@ class Real(Case):
         over = int(np.sum(shown > real + 0.5))
         last = ev[-1]["data"]
         p95 = float(np.percentile(sharp_heads, 95)) if sharp_heads else None
-        blur_ok = p95 is not None and p95 <= self.BLUR_MAX and not state["unblurred"]
+        # raportul pe fiecare cap sare acolo unde sursa e deja ștearsă (cap la marginea cadrului, în umbră): de aceea
+        # se verifică și cel mai clar cap de după blur față de claritatea obișnuită (mediană) a capetelor din sursă
+        worst = float(np.max(after_heads) / np.median(src_heads)) if src_heads else None
+        over_lim = [a for r, a in zip(sharp_heads, src_heads) if r > self.BLUR_MAX]
+        blur_ok = (p95 is not None and p95 <= self.BLUR_MAX and worst <= self.BLUR_MAX and not state["unblurred"])
         blur = {"how": "varianța Laplacianului în dreptunghiul fiecărui cap, cadrul blurat față de sursă (1 = la fel de clar)",
                 "frames_checked": len(sharp_all), "heads_checked": len(sharp_heads),
                 "head_sharpness_vs_source_median": round(float(np.median(sharp_heads)), 4) if sharp_heads else None,
                 "head_sharpness_vs_source_p95": round(p95, 4) if p95 is not None else None,
                 "head_sharpness_vs_source_max": round(float(np.max(sharp_heads)), 4) if sharp_heads else None,
+                "sharpest_head_after_blur_vs_source_median": round(worst, 4) if worst is not None else None,
+                "heads_over_limit": len(over_lim),
+                "heads_over_limit_source_sharpness_vs_median": (round(float(np.max(over_lim) / np.median(src_heads)), 4)
+                                                                if over_lim else None),
                 "frame_sharpness_vs_source_median": round(float(np.median(sharp_all)), 4) if sharp_all else None,
-                "limit_p95": self.BLUR_MAX, "frames_without_blur": state["unblurred"], "ok": blur_ok}
+                "limit": self.BLUR_MAX, "limit_p95": self.BLUR_MAX, "frames_without_blur": state["unblurred"], "ok": blur_ok}
         if not blur_ok:   # nu se păstrează nimic din ce nu e verificat ca blurat
             qinfo = None
             parts[0].unlink(missing_ok=True)
@@ -1007,6 +1033,8 @@ class Real(Case):
             dens = "-" if d.get("density") is None else f"{d['density']:.2f}"
             draw_hud(out, [f"ADEVAR  fara numaratoare pe tot cadrul; pe un decupaj YOLO vede {crop['yolo']} din ~{crop['heads_by_hand']} de capete",
                            f"ENGINE  cel putin {d.get('people', 0)} oameni in zona | cel putin {dens}/m2"], [])
+            if ccredit:
+                draw_credit(out, f"Video: {ccredit}")
             vid2.write(out)
 
         with zone_params(PARAM_OVER):
@@ -1095,7 +1123,8 @@ class Real(Case):
               f"la coadă afișat {shown.mean():.1f} față de {real.mean():.1f} numărați de mână ({diff['queue_shown_pct_of_hand']}%), "
               f"{over} momente peste; în intersecție cel puțin {people.mean():.0f} oameni, {dens.mean():.2f}/m² | "
               f"blur {'OK' if blur_ok else 'NU TRECE (fără video)'}: claritatea în capete {blur['head_sharpness_vs_source_median']} din sursă "
-              f"(95% sub {blur['head_sharpness_vs_source_p95']}, maxim {blur['head_sharpness_vs_source_max']}, "
+              f"(95% sub {blur['head_sharpness_vs_source_p95']}; cel mai clar cap după blur: "
+              f"{blur['sharpest_head_after_blur_vs_source_median']} din claritatea mediană a sursei; "
               f"{blur['heads_checked']} capete în {blur['frames_checked']} cadre)"
               + (f" | video {info['mb']} MB" if info else ""))
         return out

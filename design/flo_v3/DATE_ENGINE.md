@@ -695,5 +695,9 @@ Nu e un clip Blender, deci are câteva câmpuri altfel (restul e ca la 8.2; `out
   Timpul din video nu e timpul din `series`.
 - **Blurul se verifică pe cifre** la fiecare cadru al cozii care intră în video (`engine.blur_check`): claritatea
   (varianța Laplacianului) din dreptunghiul fiecărui cap, în cadrul blurat față de sursă. Dacă 95% din capete nu
-  sunt sub `limit_p95` (0,1) sau un singur cadru a ieșit fără blur, **video-ul nu se scrie**, `video` e `null`
-  și `passed` e `false` (pe pagină „În lucru”).
+  sunt sub `limit` (0,1 din claritatea lor din sursă), dacă cel mai clar cap de după blur trece de 0,1 din
+  claritatea mediană a capetelor din sursă (`sharpest_head_after_blur_vs_source_median`) sau dacă un singur cadru
+  a ieșit fără blur, **video-ul nu se scrie**, `video` e `null` și `passed` e `false` (pe pagină „În lucru”).
+- **Credit:** sursa fiecărei părți e scrisă mic în video, dreapta-sus (din `credit` din `cameras.json`); e și în
+  `clip.crowd.credit`. Clipul intersecției e CC BY-SA 4.0 (Basile Morin, Wikimedia Commons): creditul trebuie să
+  rămână vizibil lângă video.
