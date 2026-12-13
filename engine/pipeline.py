@@ -122,6 +122,7 @@ def _label(out, text, org, scale, bg, fg=(0, 0, 0)):
     th_ = max(1, int(scale))
     (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.5 * scale, th_)
     x, y = int(org[0]), int(org[1])
+    x = max(0, min(x, out.shape[1] - tw - 6))   # eticheta rămâne întreagă în cadru (zone cu colțul de sus în dreapta)
     cv2.rectangle(out, (x, y - th - 6), (x + tw + 6, y), bg, -1)
     cv2.putText(out, text, (x + 3, y - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.5 * scale, fg, th_, cv2.LINE_AA)
 

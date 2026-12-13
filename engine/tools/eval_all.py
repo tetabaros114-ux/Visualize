@@ -33,6 +33,7 @@ from . import run_clip
 EVALS = ROOT / "data" / "evals"
 VIDEOS = ROOT / "web" / "public" / "cazuri"
 SCENE_FPS = 24.0
+SCENE_S = 20.0       # cât ține un clip Blender întreg, în secunde de scenă (480 de cadre)
 MAX_MB = 20.0
 
 
@@ -864,6 +865,11 @@ class Surge(Case):
                 "samples_over_truth": over_total}
         ok = self.feature_on and bool(in_wave) and not quiet
         first = in_wave[0] if in_wave else None
+        partial = None
+        if sec_of(last) < SCENE_S - 0.5:   # clipul nu e încă randat tot: se spune limpede cât acoperă evaluarea
+            partial = {"covered_s": sec_of(last), "of_s": SCENE_S, "frames": last, "of_frames": int(SCENE_S * SCENE_FPS)}
+            self.note = (f"Evaluare pe clipul parțial: primele {sec_of(last):.0f} s din {SCENE_S:.0f} (restul e încă la randat). "
+                         "Partea calmă și valul sunt întregi în ea. " + type(self).note)
         f, b = zones["front_half"], zones["back_half"]
         outputs = [{"label": "densitate în față", "value": f["density_engine_max"], "unit": "/m²", "at_least": True},
                    {"label": "densitate în spate", "value": b["density_engine_max"], "unit": "/m²", "at_least": True}]
@@ -895,7 +901,7 @@ class Surge(Case):
             pts.append([sec_of(fr), self.dens["front_half"][fr], x["front_half"]["density"], self.dens["back_half"][fr],
                         x["back_half"]["density"], max(sp) if sp else None])
         return {"truth": truth, "engine": engine, "diff": diff, "outputs": outputs, "accuracy": accuracy,
-                "features": features, "passed": ok,
+                "features": features, "passed": ok, "partial": partial,
                 "series": {"label": "densitate (oameni/m²) și mișcarea comună (m/s)",
                            "columns": ["time_s", "truth_front", "engine_front", "truth_back", "engine_back", "motion_speed"],
                            "points": pts}}
@@ -1244,7 +1250,7 @@ def main():
     ap.add_argument("--param", action="append", default=[], metavar="cheie=valoare",
                     help="suprascrie un param de zonă doar pentru rularea asta (de ex. --param count_abandon=true)")
     ap.add_argument("--out", help="alt folder pentru JSON-uri (probe), în loc de data/evals")
-    ap.add_argument("--source", help="alt clip pentru scenariile cerute (probe pe un clip parțial); cu --out și --no-video")
+    ap.add_argument("--source", help="alt clip pentru scenariile cerute (de ex. crowd_surge_partial.mp4, cât clipul întreg e la randat)")
     a = ap.parse_args()
     for kv in a.param:
         k, v = kv.split("=", 1)

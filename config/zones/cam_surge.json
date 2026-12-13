@@ -1,123 +1,125 @@
 {
-  "camera_id": "cam_surge",
-  "frame_size": [
-    1920,
-    1080
+ "camera_id": "cam_surge",
+ "frame_size": [
+  1920,
+  1080
+ ],
+ "module": "crowd",
+ "source_zones": "data/sintetic/crowd_surge/zones.json",
+ "_doc": "13 dec (Claude Code): cele două jumătăți ale zonei măsurate (10 × 6 m) din crowd_surge. zones.json dă pixelii doar pentru zona întreagă; jumătățile sunt în metri, deci colțurile lor în pixeli sunt calculate cu omografia zonei întregi (world_xy_m → image_px). front_half = cei 3 m dinspre scenă (sus în imagine), back_half = cei 3 m dinspre cameră.",
+ "calibration": {
+  "location_m": [
+   4.0,
+   55.9,
+   6.0
   ],
-  "module": "crowd",
-  "source_zones": "data/sintetic/crowd_surge/zones.json",
-  "_doc": "13 dec (Claude Code): cele două jumătăți ale zonei măsurate (10 × 6 m) din crowd_surge. zones.json dă pixelii doar pentru zona întreagă; jumătățile sunt în metri, deci colțurile lor în pixeli sunt calculate cu omografia zonei întregi (world_xy_m → image_px). front_half = cei 3 m dinspre scenă (sus în imagine), back_half = cei 3 m dinspre cameră.",
-  "calibration": {
-    "location_m": [
-      4.0,
-      55.9,
-      6.0
+  "tilt_down_deg": 35.0,
+  "focal_mm_fullframe": 24.0,
+  "resolution": [
+   1920,
+   1080
+  ],
+  "fps": 24,
+  "looking": "+Y (towards the stage, centred on the stage axis x = 4 m)"
+ },
+ "zones": [
+  {
+   "id": "front_half",
+   "type": "crowd",
+   "polygon": [
+    [
+     446.0,
+     396.7
     ],
-    "tilt_down_deg": 35.0,
-    "focal_mm_fullframe": 24.0,
-    "resolution": [
-      1920,
-      1080
+    [
+     1474.0,
+     396.7
     ],
-    "fps": 24,
-    "looking": "+Y (towards the stage, centred on the stage axis x = 4 m)"
+    [
+     1389.3,
+     272.6
+    ],
+    [
+     530.7,
+     272.6
+    ]
+   ],
+   "world_xy_m": [
+    [
+     -1.0,
+     66.9
+    ],
+    [
+     9.0,
+     66.9
+    ],
+    [
+     9.0,
+     69.9
+    ],
+    [
+     -1.0,
+     69.9
+    ]
+   ],
+   "area_m2": 30.0
   },
-  "zones": [
-    {
-      "id": "front_half",
-      "type": "crowd",
-      "polygon": [
-        [
-          446.0,
-          396.7
-        ],
-        [
-          1474.0,
-          396.7
-        ],
-        [
-          1389.3,
-          272.6
-        ],
-        [
-          530.7,
-          272.6
-        ]
-      ],
-      "world_xy_m": [
-        [
-          -1.0,
-          66.9
-        ],
-        [
-          9.0,
-          66.9
-        ],
-        [
-          9.0,
-          69.9
-        ],
-        [
-          -1.0,
-          69.9
-        ]
-      ],
-      "area_m2": 30.0
-    },
-    {
-      "id": "back_half",
-      "type": "crowd",
-      "polygon": [
-        [
-          319.7,
-          581.8
-        ],
-        [
-          1600.3,
-          581.8
-        ],
-        [
-          1474.0,
-          396.7
-        ],
-        [
-          446.0,
-          396.7
-        ]
-      ],
-      "world_xy_m": [
-        [
-          -1.0,
-          63.9
-        ],
-        [
-          9.0,
-          63.9
-        ],
-        [
-          9.0,
-          66.9
-        ],
-        [
-          -1.0,
-          66.9
-        ]
-      ],
-      "area_m2": 30.0
-    }
-  ],
-  "lines": [],
-  "params": {
-    "foot_from_head": {
-      "horizon_y": -1032,
-      "height_ratio": 0.127
-    },
-    "_foot_from_head_doc": "În mulțimea deasă se văd doar capete și umeri, deci locul omului se calculează din creștet. Potrivit pe chenarele din adevăr (cadrele 1, 97, 193): înălțimea omului în imagine = 0,127 × (y_picioare + 1032), abatere mediană 13 px.",
-    "surge_detect": false,
-    "surge_dir_names": {
-      "away": "față",
-      "toward": "spate"
-    },
-    "_surge_doc": "Camera filmează publicul din spate, spre scenă: „față” = spre scenă (sus în imagine), „spate” = spre cameră."
+  {
+   "id": "back_half",
+   "type": "crowd",
+   "polygon": [
+    [
+     319.7,
+     581.8
+    ],
+    [
+     1600.3,
+     581.8
+    ],
+    [
+     1474.0,
+     396.7
+    ],
+    [
+     446.0,
+     396.7
+    ]
+   ],
+   "world_xy_m": [
+    [
+     -1.0,
+     63.9
+    ],
+    [
+     9.0,
+     63.9
+    ],
+    [
+     9.0,
+     66.9
+    ],
+    [
+     -1.0,
+     66.9
+    ]
+   ],
+   "area_m2": 30.0
   }
+ ],
+ "lines": [],
+ "params": {
+  "foot_from_head": {
+   "horizon_y": -1032,
+   "height_ratio": 0.127
+  },
+  "_foot_from_head_doc": "În mulțimea deasă se văd doar capete și umeri, deci locul omului se calculează din creștet. Potrivit pe chenarele din adevăr (cadrele 1, 97, 193): înălțimea omului în imagine = 0,127 × (y_picioare + 1032), abatere mediană 13 px.",
+  "surge_detect": true,
+  "surge_speed": 0.16,
+  "_surge_speed_doc": "Pragul de viteză al mișcării comune, în m/s pe sol. Calibrat pe partea calmă a clipului crowd_surge (0–6 s în adevăr): cea mai mare mișcare comună de acolo e 0,082 m/s, iar pragul e de două ori atât. În timpul valului mișcarea ajunge la 0,24–0,25 m/s. Ținta (alertă între 6 și 11 s, nimic între 0 și 5 s) e atinsă cu orice prag între 0,09 și 0,20.",
+  "surge_dir_names": {
+   "away": "față",
+   "toward": "spate"
+  },
+  "_surge_doc": "Camera filmează publicul din spate, spre scenă: „față” = spre scenă (sus în imagine), „spate” = spre cameră."
+ }
 }

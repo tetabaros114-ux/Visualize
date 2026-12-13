@@ -1,0 +1,413 @@
+{
+ "id": "crowd_surge",
+ "case": 7,
+ "camera_id": "cam_surge",
+ "title": "Val în mulțime, în fața scenei",
+ "passed": true,
+ "summary": "Public foarte strâns în fața scenei, peste 6 oameni pe metru pătrat. Din stânga-spate pornește un val care îi împinge pe oameni spre față-dreapta. VISUALIZE măsoară densitatea pe jumătatea din față și pe cea din spate și dă alertă când mulțimea începe să se miște brusc, toată în aceeași direcție.",
+ "outputs": [
+  {
+   "label": "densitate în față",
+   "value": 3.1,
+   "unit": "/m²",
+   "at_least": true
+  },
+  {
+   "label": "densitate în spate",
+   "value": 4.67,
+   "unit": "/m²",
+   "at_least": true
+  },
+  {
+   "label": "alertă de val la",
+   "value": 7.75,
+   "unit": "s"
+  },
+  {
+   "label": "direcția valului",
+   "value": "față-dreapta"
+  }
+ ],
+ "accuracy": [
+  {
+   "label": "oameni văzuți în față (în medie)",
+   "engine": 83,
+   "truth": 221
+  },
+  {
+   "label": "oameni văzuți în spate (în medie)",
+   "engine": 132,
+   "truth": 166
+  },
+  {
+   "label": "momente cu mai mulți oameni numărați decât sunt",
+   "value": 0
+  },
+  {
+   "label": "alerte în partea calmă (0–5 s)",
+   "value": 0
+  },
+  {
+   "label": "alertă în timpul valului (6–11 s)",
+   "engine": 1,
+   "truth": 1
+  },
+  {
+   "label": "direcția valului (grade)",
+   "engine": 29,
+   "truth": 44
+  }
+ ],
+ "features": [
+  {
+   "id": "surge",
+   "label": "Alertă „val în mulțime”",
+   "active": true,
+   "passed": true,
+   "target": "alertă între 6 și 11 s, nimic între 0 și 5 s",
+   "result": "alertă la 7.8 s, spre față-dreapta; 0 alerte între 0 și 5 s"
+  },
+  {
+   "id": "density_halves",
+   "label": "Densitate pe jumătăți (față / spate)",
+   "active": true,
+   "passed": true,
+   "target": "„cel puțin”: niciodată peste adevăr",
+   "result": "vede 56% din oameni; 0 momente peste adevăr"
+  }
+ ],
+ "note": "Evaluare pe clipul parțial: primele 11 s din 20 (restul e încă la randat). Partea calmă și valul sunt întregi în ea. În mulțimea atât de deasă se văd doar capete și umeri: YOLO numără o parte din oameni, deci densitatea e „cel puțin”. Valul se vede din mișcarea imaginii (flux optic), nu din numărătoare.",
+ "video": "/cazuri/crowd_surge.mp4",
+ "video_info": {
+  "mb": 5.6,
+  "fps": 12.0,
+  "frames": 133,
+  "width": 1280,
+  "height": 720,
+  "duration_s": 11.08
+ },
+ "clip": {
+  "file": "data/sintetic/crowd_surge/crowd_surge_partial.mp4",
+  "width": 1920,
+  "height": 1080,
+  "fps_file": 30.0,
+  "frames": 265,
+  "duration_file_s": 8.833,
+  "fps_scene": 24.0,
+  "duration_scene_s": 11.04,
+  "processed_frames": 133,
+  "processed_every": 2
+ },
+ "truth": {
+  "measured_area_m2": 60.0,
+  "halves_m2": 30.0,
+  "people_in_area_first": 372,
+  "people_in_area_max": 428,
+  "density_first": {
+   "front_half": 6.867,
+   "back_half": 5.533
+  },
+  "density_max": {
+   "front_half": 8.833,
+   "back_half": 6.0
+  },
+  "wave_s": [
+   6.0,
+   11.0
+  ],
+  "quiet_until_s": 5.0,
+  "wave_motion": {
+   "front_half": {
+    "speed": 0.152,
+    "direction_deg": 31,
+    "direction": "față-dreapta"
+   },
+   "back_half": {
+    "speed": 0.178,
+    "direction_deg": 43,
+    "direction": "față-dreapta"
+   }
+  },
+  "clip_covered_s": 11.0
+ },
+ "engine": {
+  "active": true,
+  "threshold_speed": 0.16,
+  "calm_max_speed": 0.082,
+  "threshold_over_calm": 1.95,
+  "alerts": [
+   {
+    "frame": 187,
+    "time_s": 7.75,
+    "zone_id": "back_half",
+    "direction_deg": 29,
+    "direction": "față-dreapta",
+    "speed": 0.197,
+    "since_s": 7.25,
+    "phase": "val",
+    "truth_speed": 0.208,
+    "truth_direction_deg": 44,
+    "truth_direction": "față-dreapta",
+    "direction_error_deg": 15
+   },
+   {
+    "frame": 199,
+    "time_s": 8.25,
+    "zone_id": "front_half",
+    "direction_deg": 38,
+    "direction": "față-dreapta",
+    "speed": 0.192,
+    "since_s": 7.75,
+    "phase": "val",
+    "truth_speed": 0.166,
+    "truth_direction_deg": 37,
+    "truth_direction": "față-dreapta",
+    "direction_error_deg": 1
+   }
+  ],
+  "zones": {
+   "front_half": {
+    "name": "față",
+    "people_truth_mean": 220.8,
+    "people_engine_mean": 83.3,
+    "seen_pct": 38,
+    "density_truth_mean": 7.36,
+    "density_engine_mean": 2.78,
+    "density_truth_max": 8.833,
+    "density_engine_max": 3.1,
+    "samples_over_truth": 0,
+    "samples": 133,
+    "calm_max_speed": 0.082,
+    "wave_max_speed": 0.242
+   },
+   "back_half": {
+    "name": "spate",
+    "people_truth_mean": 166.5,
+    "people_engine_mean": 132.0,
+    "seen_pct": 79,
+    "density_truth_mean": 5.55,
+    "density_engine_mean": 4.4,
+    "density_truth_max": 5.967,
+    "density_engine_max": 4.67,
+    "samples_over_truth": 0,
+    "samples": 133,
+    "calm_max_speed": 0.067,
+    "wave_max_speed": 0.249
+   }
+  },
+  "events": 3
+ },
+ "diff": {
+  "alerts_in_quiet_part": 0,
+  "alerts_in_wave": 2,
+  "alerts_after_wave": 0,
+  "first_alert_s": 7.75,
+  "first_alert_after_wave_start_s": 1.75,
+  "people_seen_pct": 56,
+  "samples_over_truth": 0
+ },
+ "partial": {
+  "covered_s": 11.0,
+  "of_s": 20.0,
+  "frames": 265,
+  "of_frames": 480
+ },
+ "series": {
+  "label": "densitate (oameni/m²) și mișcarea comună (m/s)",
+  "columns": [
+   "time_s",
+   "truth_front",
+   "engine_front",
+   "truth_back",
+   "engine_back",
+   "motion_speed"
+  ],
+  "points": [
+   [
+    0.0,
+    6.867,
+    3.1,
+    5.533,
+    4.67,
+    null
+   ],
+   [
+    0.5,
+    6.833,
+    2.93,
+    5.567,
+    4.57,
+    0.065
+   ],
+   [
+    1.0,
+    7.0,
+    2.88,
+    5.4,
+    4.66,
+    0.044
+   ],
+   [
+    1.5,
+    6.967,
+    2.82,
+    5.433,
+    4.65,
+    0.057
+   ],
+   [
+    2.0,
+    6.933,
+    2.81,
+    5.467,
+    4.57,
+    0.016
+   ],
+   [
+    2.5,
+    7.0,
+    2.79,
+    5.4,
+    4.56,
+    0.073
+   ],
+   [
+    3.0,
+    6.967,
+    2.83,
+    5.433,
+    4.54,
+    0.016
+   ],
+   [
+    3.5,
+    6.933,
+    2.8,
+    5.467,
+    4.42,
+    0.049
+   ],
+   [
+    4.0,
+    6.867,
+    2.77,
+    5.533,
+    4.28,
+    0.029
+   ],
+   [
+    4.5,
+    6.967,
+    2.8,
+    5.433,
+    4.3,
+    0.019
+   ],
+   [
+    5.0,
+    6.967,
+    2.82,
+    5.433,
+    4.31,
+    0.023
+   ],
+   [
+    5.5,
+    6.867,
+    2.84,
+    5.533,
+    4.31,
+    0.003
+   ],
+   [
+    6.0,
+    6.967,
+    2.81,
+    5.433,
+    4.27,
+    0.027
+   ],
+   [
+    6.5,
+    7.0,
+    2.82,
+    5.433,
+    4.35,
+    0.051
+   ],
+   [
+    7.0,
+    6.933,
+    2.88,
+    5.867,
+    4.39,
+    0.106
+   ],
+   [
+    7.5,
+    7.333,
+    2.78,
+    5.967,
+    4.36,
+    0.176
+   ],
+   [
+    8.0,
+    7.8,
+    2.73,
+    5.8,
+    4.37,
+    0.244
+   ],
+   [
+    8.5,
+    7.967,
+    2.67,
+    5.8,
+    4.42,
+    0.198
+   ],
+   [
+    9.0,
+    8.133,
+    2.65,
+    5.7,
+    4.38,
+    0.242
+   ],
+   [
+    9.5,
+    8.333,
+    2.61,
+    5.7,
+    4.32,
+    0.197
+   ],
+   [
+    10.0,
+    8.4,
+    2.57,
+    5.767,
+    4.25,
+    0.172
+   ],
+   [
+    10.5,
+    8.7,
+    2.56,
+    5.4,
+    4.2,
+    0.14
+   ],
+   [
+    11.0,
+    8.733,
+    2.63,
+    5.067,
+    4.12,
+    0.103
+   ]
+  ]
+ },
+ "generated_at": 1797121308
+}

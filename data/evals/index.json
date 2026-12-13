@@ -1,5 +1,5 @@
 {
- "generated_at": 1797120502,
+ "generated_at": 1797121308,
  "cases": [
   {
    "id": "toilets_queue_few",
@@ -94,6 +94,33 @@
      "passed": true,
      "target": "zero alerte",
      "result": "0 alerte"
+    }
+   ]
+  },
+  {
+   "id": "crowd_surge",
+   "file": "crowd_surge.json",
+   "case": 7,
+   "camera_id": "cam_surge",
+   "passed": true,
+   "title": "Val în mulțime, în fața scenei",
+   "video": "/cazuri/crowd_surge.mp4",
+   "features": [
+    {
+     "id": "surge",
+     "label": "Alertă „val în mulțime”",
+     "active": true,
+     "passed": true,
+     "target": "alertă între 6 și 11 s, nimic între 0 și 5 s",
+     "result": "alertă la 7.8 s, spre față-dreapta; 0 alerte între 0 și 5 s"
+    },
+    {
+     "id": "density_halves",
+     "label": "Densitate pe jumătăți (față / spate)",
+     "active": true,
+     "passed": true,
+     "target": "„cel puțin”: niciodată peste adevăr",
+     "result": "vede 56% din oameni; 0 momente peste adevăr"
     }
    ]
   },
