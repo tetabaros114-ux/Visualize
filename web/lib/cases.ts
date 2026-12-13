@@ -14,6 +14,10 @@ import { join } from "node:path";
 export type CaseOutput = { label: string; value: number | string; unit?: string; at_least?: boolean };
 export type CaseAccuracy = { label: string; engine?: number; truth?: number; value?: number };
 export type CaseFeature = { id: string; label: string; active: boolean };
+/** O parte a video-ului (cazul 8 are două: coada reală, apoi intersecția), din `video_info.parts`. */
+export type CasePart = { what: string; from: number; to: number };
+/** Creditul unui clip care nu e al nostru (`clip.credit` sau `clip.<parte>.credit`); `what` = partea din video. */
+export type CaseCredit = { what: string | null; text: string };
 
 export type CaseEval = {
   id: string;
@@ -29,6 +33,8 @@ export type CaseEval = {
   /** adresa video-ului pe site, doar dacă fișierul există în public/ */
   video: string | null;
   poster: string | null;
+  parts: CasePart[];
+  credits: CaseCredit[];
 };
 
 export type CasesData = { generatedAt: number | null; cases: CaseEval[] };
@@ -77,6 +83,19 @@ function parseCase(entry: Obj): CaseEval | null {
     .map(obj)
     .filter((o): o is Obj => !!o && !!str(o.label))
     .map((o) => ({ id: str(o.id) ?? str(o.label)!, label: str(o.label)!, active: o.active === true }));
+  const parts = list(obj(detail.video_info)?.parts)
+    .map(obj)
+    .filter((o): o is Obj => !!o && !!str(o.what) && isNum(o.from_s) && isNum(o.to_s))
+    .map((o) => ({ what: str(o.what)!, from: o.from_s as number, to: o.to_s as number }));
+  // creditele clipurilor luate de la alții (licența cere să rămână vizibile lângă video); o parte a
+  // clipului (clip.queue, clip.crowd) ține de partea cu același loc din video_info.parts
+  const clip = obj(detail.clip) ?? {};
+  const credits: CaseCredit[] = [];
+  if (str(clip.credit)) credits.push({ what: null, text: str(clip.credit)! });
+  Object.values(clip).forEach((sub, i) => {
+    const text = str(obj(sub)?.credit);
+    if (text) credits.push({ what: parts.length === Object.keys(clip).length ? parts[i].what : null, text });
+  });
   const v = pick("video"); // null = fără video, intenționat (de exemplu oameni reali neblurați)
   const video = v === null ? null : publicUrl(str(v) ?? `/cazuri/${id}.mp4`);
   return {
@@ -92,6 +111,8 @@ function parseCase(entry: Obj): CaseEval | null {
     note: str(detail.note),
     video,
     poster: video ? publicUrl(video.replace(/\.mp4$/, ".jpg")) : null,
+    parts,
+    credits,
   };
 }
 

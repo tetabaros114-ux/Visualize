@@ -330,6 +330,23 @@
 .org .cz-play.on { opacity: 0; }
 .org .cz-media:hover .cz-play.on, .org .cz-play.on:focus-visible { opacity: 1; }
 .org .cz-play:focus-visible { outline: 2px solid var(--electric); outline-offset: 2px; }
+/* video cu părți (cazul 8: coada reală, apoi intersecția) și creditul clipurilor luate de la alții */
+.org .cz-media.has-cap { display: flex; flex-direction: column; }
+.org .has-cap .cz-video { position: relative; inset: auto; flex: 1; min-height: 240px; }
+.org .has-cap .cz-video video { position: absolute; inset: 0; }
+.org .cz-cap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px; border-top: 1px solid rgba(245, 245, 247, 0.08); }
+.org .cz-parts { display: flex; flex-wrap: wrap; gap: 8px; }
+.org .cz-parts button {
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 999px;
+  background: rgba(245, 245, 247, 0.08); color: var(--polar); font-size: 12.5px; font-weight: 500;
+  transition: background 0.2s var(--o-ease);
+}
+.org .cz-parts button span { color: var(--arctic); font-variant-numeric: tabular-nums; font-weight: 600; }
+.org .cz-parts button:hover { background: rgba(245, 245, 247, 0.14); }
+.org .cz-parts button.on { background: var(--electric); }
+.org .cz-parts button.on span { color: var(--polar); }
+.org .cz-parts button:focus-visible { outline: 2px solid var(--arctic); outline-offset: 2px; }
+.org .cz-credit { font-size: 11.5px; color: rgba(245, 245, 247, 0.7); margin-left: auto; }
 .org .cz-ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: rgba(245, 245, 247, 0.6); font-size: 13px; font-weight: 500; }
 .org .cz.wip .cz-media { background: var(--polar); }
 .org .cz.wip .cz-ph { color: var(--o-text-3); }
@@ -371,6 +388,8 @@
 @media (max-width: 1023px) {
   .org .cz { grid-template-columns: minmax(0, 1fr); }
   .org .cz-media { min-height: 0; aspect-ratio: 16 / 9; }
+  .org .cz-media.has-cap { aspect-ratio: auto; }
+  .org .has-cap .cz-video { flex: none; min-height: 0; aspect-ratio: 16 / 9; }
   .org .cz-hero h2 { font-size: 24px; line-height: 32px; }
 }
 @media (prefers-reduced-motion: reduce) {

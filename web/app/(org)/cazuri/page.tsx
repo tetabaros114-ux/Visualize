@@ -120,9 +120,9 @@ function CaseCard({ def, ev, k }: { def: Def; ev: CaseEval | null; k: number }) 
   const style = { animationDelay: `${Math.min(k, 8) * 55}ms` };
   return (
     <article className={`card cz ${working ? "wip" : ""}`} id={`caz-${ev?.id ?? def.n}`} aria-labelledby={`caz-${ev?.id ?? def.n}-t`} style={style}>
-      <div className="cz-media">
+      <div className={!working && ev?.video && (ev.parts.length > 1 || ev.credits.length) ? "cz-media has-cap" : "cz-media"}>
         {!working && ev?.video ? (
-          <CaseVideo src={ev.video} poster={ev.poster} label={title} />
+          <CaseVideo src={ev.video} poster={ev.poster} label={title} parts={ev.parts} credits={ev.credits} />
         ) : (
           <div className="cz-ph">
             <ScanEye size={24} strokeWidth={1.5} aria-hidden />
