@@ -1,0 +1,335 @@
+{
+ "id": "real_footage",
+ "case": 8,
+ "camera_id": "cam_queue_demo",
+ "title": "Pe imagini reale",
+ "passed": true,
+ "summary": "Aceleași reguli, pe filmări cu oameni reali: coada de la ridicarea comenzii la un local (filmată din spate, cu acordul localului) și o intersecție aglomerată. Unde camera nu vede pe toată lumea, VISUALIZE spune „cel puțin”.",
+ "outputs": [
+  {
+   "label": "oameni care așteaptă la local",
+   "value": 13,
+   "at_least": true
+  },
+  {
+   "label": "oameni văzuți în intersecție",
+   "value": 38,
+   "at_least": true
+  },
+  {
+   "label": "densitate în intersecție",
+   "value": 0.22,
+   "unit": "/m²",
+   "at_least": true
+  }
+ ],
+ "accuracy": [
+  {
+   "label": "oameni la coadă (media pe 21 momente numărate de mână)",
+   "engine": 13.0,
+   "truth": 14.9
+  },
+  {
+   "label": "momente cu mai mulți oameni afișați decât numărați",
+   "value": 3
+  },
+  {
+   "label": "capete văzute pe un decupaj din intersecție",
+   "engine": 13,
+   "truth": 37
+  }
+ ],
+ "features": [],
+ "note": "La coada reală oamenii stau grupați și se acoperă: plecările nu se pot număra corect (24 numărate față de 6 reale), deci apare doar „cel puțin X oameni așteaptă”, fără timp estimat. În intersecție YOLO vede cam o treime din oameni.",
+ "video": "/cazuri/real_footage.mp4",
+ "video_info": {
+  "mb": 8.47,
+  "fps": 12.0,
+  "frames": 476,
+  "width": 1280,
+  "height": 720,
+  "duration_s": 39.7,
+  "blurred": true,
+  "parts": [
+   {
+    "what": "coada de la local, cu blur",
+    "from_s": 0.0,
+    "to_s": 30.1
+   },
+   {
+    "what": "intersecția",
+    "from_s": 30.1,
+    "to_s": 39.7
+   }
+  ]
+ },
+ "clip": {
+  "queue": {
+   "file": "filmarea brută de la local (nu intră în proiect)",
+   "width": 3840,
+   "height": 2160,
+   "fps_file": 23.917,
+   "frames": 54527,
+   "duration_file_s": 2274.213,
+   "interval_s": [
+    610.0,
+    821.0
+   ],
+   "processed_frames": 2530,
+   "processed_every": 2,
+   "video_interval_s": [
+    720.0,
+    750.0
+   ]
+  },
+  "crowd": {
+   "file": "data/linie/shibuya_crossing.webm",
+   "width": 1920,
+   "height": 1080,
+   "fps_file": 25.0,
+   "frames": 1464,
+   "duration_file_s": 58.56,
+   "interval_s": [
+    21.0,
+    30.6
+   ],
+   "processed_frames": 120,
+   "processed_every": 2,
+   "credit": "Basile Morin, Wikimedia Commons, CC BY-SA 4.0"
+  }
+ },
+ "truth": {
+  "queue": {
+   "counted_by": "Luca, 12 dec 2026, de mână, pe filmarea brută",
+   "interval_s": [
+    620,
+    825
+   ],
+   "moments": 21,
+   "people_mean": 14.9,
+   "people_min": 14,
+   "people_max": 17,
+   "per_moment": [
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    14,
+    17,
+    17,
+    17,
+    17,
+    15,
+    15,
+    16,
+    16,
+    14
+   ],
+   "departures_total": 6
+  },
+  "crowd": {
+   "hand_count": "nu există pe tot cadrul",
+   "crop": {
+    "heads_by_hand": 37,
+    "yolo": 13,
+    "source": "un decupaj din intersecție, numărat de mână de Claude Code pe 12 dec (CLAUDE.md)"
+   }
+  }
+ },
+ "engine": {
+  "queue": {
+   "camera_id": "cam_queue_real",
+   "model": "yolo26m.pt",
+   "imgsz": 1280,
+   "people_memory_s": 3.0,
+   "rate_source": "off",
+   "shown_mean": 13.0,
+   "yolo_now_mean": 10.7,
+   "per_moment": [
+    11.0,
+    15.5,
+    15.0,
+    14.5,
+    11.0,
+    13.0,
+    16.0,
+    13.5,
+    13.5,
+    10.0,
+    11.0,
+    11.0,
+    12.0,
+    14.5,
+    12.0,
+    13.5,
+    12.0,
+    12.0,
+    14.5,
+    14.0,
+    13.0
+   ],
+   "accuracy": 0.84,
+   "mean_error": 2.4,
+   "departures_shown": false,
+   "frames": 2530,
+   "wall_s": 897
+  },
+  "crowd": {
+   "camera_id": "cam_crowd",
+   "zone_id": "C1",
+   "interval_s": [
+    25,
+    30.6
+   ],
+   "people_mean": 38.0,
+   "people_min": 37,
+   "people_max": 39,
+   "density_mean": 0.22,
+   "area_m2": 174.7,
+   "levels": [
+    "green"
+   ]
+  },
+  "blur_check": {
+   "how": "varianța Laplacianului în dreptunghiul fiecărui cap, cadrul blurat față de sursă (1 = la fel de clar)",
+   "frames_checked": 360,
+   "heads_checked": 11814,
+   "head_sharpness_vs_source_median": 0.0007,
+   "head_sharpness_vs_source_p95": 0.0034,
+   "head_sharpness_vs_source_max": 0.2626,
+   "frame_sharpness_vs_source_median": 0.0016,
+   "limit_p95": 0.1,
+   "frames_without_blur": 0,
+   "ok": true
+  }
+ },
+ "diff": {
+  "queue_shown_minus_hand": -1.9,
+  "queue_shown_pct_of_hand": 87,
+  "queue_moments_over_hand": 3,
+  "crowd_crop_seen_pct": 35
+ },
+ "series": {
+  "label": "oameni care așteaptă la local",
+  "columns": [
+   "time_s",
+   "truth",
+   "engine"
+  ],
+  "points": [
+   [
+    0.0,
+    14,
+    11.0
+   ],
+   [
+    10.0,
+    14,
+    15.5
+   ],
+   [
+    20.0,
+    14,
+    15.0
+   ],
+   [
+    30.0,
+    14,
+    14.5
+   ],
+   [
+    40.0,
+    14,
+    11.0
+   ],
+   [
+    50.0,
+    14,
+    13.0
+   ],
+   [
+    60.0,
+    14,
+    16.0
+   ],
+   [
+    70.0,
+    14,
+    13.5
+   ],
+   [
+    80.0,
+    14,
+    13.5
+   ],
+   [
+    90.0,
+    14,
+    10.0
+   ],
+   [
+    100.0,
+    14,
+    11.0
+   ],
+   [
+    110.0,
+    14,
+    11.0
+   ],
+   [
+    120.0,
+    17,
+    12.0
+   ],
+   [
+    130.0,
+    17,
+    14.5
+   ],
+   [
+    140.0,
+    17,
+    12.0
+   ],
+   [
+    150.0,
+    17,
+    13.5
+   ],
+   [
+    160.0,
+    15,
+    12.0
+   ],
+   [
+    170.0,
+    15,
+    12.0
+   ],
+   [
+    180.0,
+    16,
+    14.5
+   ],
+   [
+    190.0,
+    16,
+    14.0
+   ],
+   [
+    200.0,
+    14,
+    13.0
+   ]
+  ]
+ },
+ "generated_at": 1797120502
+}

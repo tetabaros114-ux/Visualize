@@ -27,7 +27,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from ..config import ROOT, load_cameras, resolve_source
+from ..config import ROOT, load_cameras, load_zones, resolve_source
 from . import run_clip
 
 EVALS = ROOT / "data" / "evals"
@@ -74,8 +74,10 @@ def probe(path: str) -> dict:
                          capture_output=True, text=True).stdout
     s = json.loads(out)["streams"][0]
     num, den = s["r_frame_rate"].split("/")
-    return {"width": s["width"], "height": s["height"], "fps_file": round(float(num) / float(den), 3),
-            "frames": int(s["nb_read_packets"]), "duration_file_s": round(float(s["duration"]), 3)}
+    fps, frames = float(num) / float(den), int(s["nb_read_packets"])
+    dur = float(s["duration"]) if s.get("duration") else frames / fps   # .webm nu are durata pe flux
+    return {"width": s["width"], "height": s["height"], "fps_file": round(fps, 3),
+            "frames": frames, "duration_file_s": round(dur, 3)}
 
 
 class Video:
@@ -888,7 +890,218 @@ class Surge(Case):
                            "points": pts}}
 
 
-CASES: list[type[Case]] = [QueueFew, QueueMany, Booth, Restricted, FallYes, FallNo, Surge]
+class Real(Case):
+    """Cazul 8: aceleași reguli pe filmări cu oameni reali. Nu e un clip Blender, deci are rularea lui:
+      - coada de la local (`cam_queue_real`, filmarea brută 610–821 s) față de numărătoarea de mână a lui Luca
+        (data/ground_truth.json, 21 de momente), exact ca `exp_queue_count --verify`;
+      - intersecția (`cam_crowd`): ce vede engine-ul în zonă; nu există numărătoare de mână pe tot cadrul.
+    Video-ul: un minut din coadă, CU blurul engine-ului în el (site public), apoi intersecția. Blurul se
+    verifică pe cifre (claritatea din dreptunghiurile capetelor față de sursă); nimeni nu se uită la cadre."""
+    id, case, camera_id = "real_footage", 8, "cam_queue_demo"
+    title = "Pe imagini reale"
+    summary = ("Aceleași reguli, pe filmări cu oameni reali: coada de la ridicarea comenzii la un local (filmată din "
+               "spate, cu acordul localului) și o intersecție aglomerată. Unde camera nu vede pe toată lumea, "
+               "VISUALIZE spune „cel puțin”.")
+    note = ("La coada reală oamenii stau grupați și se acoperă: plecările nu se pot număra corect (24 numărate față de "
+            "6 reale), deci apare doar „cel puțin X oameni așteaptă”, fără timp estimat. În intersecție YOLO vede "
+            "cam o treime din oameni.")
+    custom = True
+    QUEUE_CAM, QUEUE_ZONE, CROWD_CAM = "cam_queue_real", "Q1", "cam_crowd"
+    LEAD_S = 10.0                      # engine-ul pornește cu 10 s înaintea primului moment numărat
+    VIDEO_QUEUE = (720.0, 750.0)       # ce parte din coadă intră în video (14 oameni, apoi 17)
+    BLUR_MAX = 0.1                     # video-ul se scrie doar dacă 95% din capete au claritatea sub 10% din sursă
+    CROWD_VIDEO_START = 21.0           # cadrul fix al intersecției începe la 20,8 s; cifrele se iau pe 25–30,6 s
+    CROP = {"heads_by_hand": 37, "yolo": 13,
+            "source": "un decupaj din intersecție, numărat de mână de Claude Code pe 12 dec (CLAUDE.md)"}
+
+    def run_custom(self, video: bool = True) -> dict | None:
+        from ..pipeline import head_rects
+        from .exp_queue_count import HALF_S, luca_moments
+        cams = load_cameras()
+        qcfg, ccfg = cams[self.QUEUE_CAM], cams[self.CROWD_CAM]
+        for cfg in (qcfg, ccfg):
+            if not Path(resolve_source(cfg["source"])).exists():
+                print(f"{self.id}: lipsește sursa camerei {cfg['id']}")
+                return None
+        truth = luca_moments(ROOT / "data" / "ground_truth.json")
+        real = np.array([n for _, n in truth], float)
+
+        def hand(t):   # numărătoarea de mână cea mai apropiată de secunda t
+            return min(truth, key=lambda m: abs(m[0] - t))[1]
+
+        VIDEOS.mkdir(parents=True, exist_ok=True)
+        parts = [VIDEOS / "_real_queue.mp4", VIDEOS / "_real_crowd.mp4"]
+        lap = lambda im: float(cv2.Laplacian(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var())   # noqa: E731
+
+        # --- coada reală
+        qclip = probe(resolve_source(qcfg["source"]))
+        qstep = max(1, round(qclip["fps_file"] / qcfg["proc_fps"]))
+        vid = Video(parts[0], qclip["fps_file"] / qstep, crf=20) if video else None
+        sharp_heads, sharp_all, state = [], [], {"unblurred": 0}
+
+        def on_queue(frame, t, ft, out, proc):
+            proc.want_plain = True
+            if not self.VIDEO_QUEUE[0] <= t < self.VIDEO_QUEUE[1]:
+                return
+            q = self.module(proc, "toilets").queues[self.QUEUE_ZONE]
+            shown = int(round(q.people_ema)) if q.people_ema is not None else 0
+            plain = proc.last_plain
+            if not proc.blur_on or plain is None:   # fără blur nu se scrie niciun cadru cu oameni reali
+                state["unblurred"] += 1
+                return
+            # blurul, pe cifre: același cadru, sursă față de blurat (fiecare cadru care intră în video)
+            raw = cv2.resize(proc.raw_image, (plain.shape[1], plain.shape[0]), interpolation=cv2.INTER_AREA)
+            a = lap(raw)
+            sharp_all.append(lap(plain) / a if a > 0 else 0.0)
+            for x1, y1, x2, y2 in head_rects(proc.last_blur_boxes or [], proc.cfg["blur_head_frac"]):
+                x1, y1, x2, y2 = (int(max(0, v)) for v in (x1 + 2, y1 + 2, x2 - 2, y2 - 2))
+                if x2 - x1 >= 8 and y2 - y1 >= 8:
+                    a = lap(raw[y1:y2, x1:x2])
+                    if a > 0:
+                        sharp_heads.append(lap(plain[y1:y2, x1:x2]) / a)
+            if vid is not None:
+                draw_hud(out, [f"ADEVAR (numarat de mana)  {hand(t)} oameni asteapta",
+                               f"ENGINE  cel putin {shown} oameni asteapta"], [])
+                vid.write(out)
+
+        t0 = time.time()
+        with zone_params(PARAM_OVER):
+            rq = run_clip.run(self.QUEUE_CAM, start=truth[0][0] - self.LEAD_S, end=truth[-1][0] + 1.0,
+                              on_frame=on_queue, cfg_over={"blur_on": True})
+        qinfo = vid.close() if vid else None
+        ev = [e for e in rq["events"] if e["module"] == "toilets" and e["zone_id"] == self.QUEUE_ZONE]
+        tt = np.array([e["t"] for e in ev])
+        per = {}
+        for key in ("people_yolo", "people"):
+            x = np.array([e["data"].get(key) or 0 for e in ev], float)
+            per[key] = np.array([x[np.abs(tt - T) <= HALF_S].mean() for T, _ in truth])
+        shown = per["people"]
+        mae = float(np.mean(np.abs(shown - real)))
+        over = int(np.sum(shown > real + 0.5))
+        last = ev[-1]["data"]
+        p95 = float(np.percentile(sharp_heads, 95)) if sharp_heads else None
+        blur_ok = p95 is not None and p95 <= self.BLUR_MAX and not state["unblurred"]
+        blur = {"how": "varianța Laplacianului în dreptunghiul fiecărui cap, cadrul blurat față de sursă (1 = la fel de clar)",
+                "frames_checked": len(sharp_all), "heads_checked": len(sharp_heads),
+                "head_sharpness_vs_source_median": round(float(np.median(sharp_heads)), 4) if sharp_heads else None,
+                "head_sharpness_vs_source_p95": round(p95, 4) if p95 is not None else None,
+                "head_sharpness_vs_source_max": round(float(np.max(sharp_heads)), 4) if sharp_heads else None,
+                "frame_sharpness_vs_source_median": round(float(np.median(sharp_all)), 4) if sharp_all else None,
+                "limit_p95": self.BLUR_MAX, "frames_without_blur": state["unblurred"], "ok": blur_ok}
+        if not blur_ok:   # nu se păstrează nimic din ce nu e verificat ca blurat
+            qinfo = None
+            parts[0].unlink(missing_ok=True)
+        mem_s = self.module(rq["processor"], "toilets").params.get("people_memory_s")
+
+        # --- intersecția
+        cclip = probe(resolve_source(ccfg["source"]))
+        cstep = max(1, round(cclip["fps_file"] / ccfg["proc_fps"]))
+        vid2 = Video(parts[1], cclip["fps_file"] / cstep, crf=20) if video else None
+        zid = next(z["id"] for z in (load_zones(ccfg.get("zones") or self.CROWD_CAM) or {}).get("zones", []) if z["type"] == "crowd")
+        crop = self.CROP
+
+        def on_crowd(frame, t, ft, out, proc):
+            if vid2 is None:
+                return
+            d = self.module(proc, "crowd").state[zid]["data"] or {}
+            dens = "-" if d.get("density") is None else f"{d['density']:.2f}"
+            draw_hud(out, [f"ADEVAR  fara numaratoare pe tot cadrul; pe un decupaj YOLO vede {crop['yolo']} din ~{crop['heads_by_hand']} de capete",
+                           f"ENGINE  cel putin {d.get('people', 0)} oameni in zona | cel putin {dens}/m2"], [])
+            vid2.write(out)
+
+        with zone_params(PARAM_OVER):
+            rc = run_clip.run(self.CROWD_CAM, start=self.CROWD_VIDEO_START, on_frame=on_crowd)
+        cinfo = vid2.close() if vid2 else None
+        cev = [e["data"] for e in rc["events"] if e["module"] == "crowd" and e["zone_id"] == zid
+               and e["t"] >= float(ccfg["start_s"])]
+        people = np.array([d["people"] for d in cev], float)
+        dens = np.array([d["density"] for d in cev if d["density"] is not None], float)
+        levels = sorted({d["level"] for d in cev if d["level"]})
+
+        # --- video-ul: coada (blurată), apoi intersecția
+        info = None
+        path = VIDEOS / f"{self.id}.mp4"
+        if video and qinfo and cinfo:
+            crf = 28
+            while True:
+                cmd = ["ffmpeg", "-loglevel", "error", "-y", "-i", str(parts[0]), "-i", str(parts[1]), "-filter_complex",
+                       "[0:v]fps=12,scale=1280:720,setsar=1[a];[1:v]fps=12,scale=1280:720,setsar=1[b];[a][b]concat=n=2:v=1[v]",
+                       "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-pix_fmt", "yuv420p",
+                       "-g", "12", "-movflags", "+faststart", str(path)]
+                if subprocess.run(cmd).returncode != 0:
+                    break
+                mb = path.stat().st_size / 1e6
+                if mb <= MAX_MB or crf >= 40:
+                    n = qinfo["frames"] / qinfo["fps"] + cinfo["frames"] / cinfo["fps"]
+                    info = {"mb": round(mb, 2), "fps": 12.0, "frames": int(round(n * 12)), "width": 1280, "height": 720,
+                            "duration_s": round(n, 2), "blurred": True,
+                            "parts": [{"what": "coada de la local, cu blur", "from_s": 0.0, "to_s": round(qinfo["frames"] / qinfo["fps"], 2)},
+                                      {"what": "intersecția", "from_s": round(qinfo["frames"] / qinfo["fps"], 2), "to_s": round(n, 2)}]}
+                    break
+                crf += 3
+        for part in parts:
+            part.unlink(missing_ok=True)
+        prev_path = EVALS / f"{self.id}.json"
+        if not blur_ok:
+            path.unlink(missing_ok=True)
+        elif info is None and path.exists() and prev_path.exists():   # --no-video: rămâne video-ul de dinainte
+            info = json.loads(prev_path.read_text()).get("video_info")
+
+        gt = json.loads((ROOT / "data" / "ground_truth.json").read_text())[self.QUEUE_CAM]
+        truth_out = {"queue": {"counted_by": gt["counted_by"], "interval_s": gt["interval_s"], "moments": len(truth),
+                               "people_mean": round(float(real.mean()), 1), "people_min": int(real.min()),
+                               "people_max": int(real.max()), "per_moment": [int(n) for n in real],
+                               "departures_total": gt["departures_total"]},
+                     "crowd": {"hand_count": "nu există pe tot cadrul", "crop": crop}}
+        engine = {"queue": {"camera_id": self.QUEUE_CAM, "model": qcfg["model"], "imgsz": qcfg["imgsz"],
+                            "people_memory_s": mem_s, "rate_source": last.get("rate_source"),
+                            "shown_mean": round(float(shown.mean()), 1), "yolo_now_mean": round(float(per["people_yolo"].mean()), 1),
+                            "per_moment": [round(float(v), 1) for v in shown],
+                            "accuracy": round(1 - mae / float(real.mean()), 2), "mean_error": round(mae, 1),
+                            "departures_shown": False, "frames": rq["frames"], "wall_s": round(rq["wall_s"])},
+                  "crowd": {"camera_id": self.CROWD_CAM, "zone_id": zid, "interval_s": [ccfg["start_s"], ccfg["end_s"]],
+                            "people_mean": round(float(people.mean()), 1), "people_min": int(people.min()),
+                            "people_max": int(people.max()), "density_mean": round(float(dens.mean()), 2),
+                            "area_m2": cev[-1]["area_m2"], "levels": levels},
+                  "blur_check": blur}
+        diff = {"queue_shown_minus_hand": round(float((shown - real).mean()), 1),
+                "queue_shown_pct_of_hand": round(100 * float(shown.mean()) / float(real.mean())),
+                "queue_moments_over_hand": over,
+                "crowd_crop_seen_pct": round(100 * crop["yolo"] / crop["heads_by_hand"])}
+        outputs = [{"label": "oameni care așteaptă la local", "value": int(round(float(shown.mean()))), "at_least": True},
+                   {"label": "oameni văzuți în intersecție", "value": int(round(float(people.mean()))), "at_least": True},
+                   {"label": "densitate în intersecție", "value": round(float(dens.mean()), 2), "unit": "/m²", "at_least": True}]
+        accuracy = [{"label": f"oameni la coadă (media pe {len(truth)} momente numărate de mână)",
+                     "engine": round(float(shown.mean()), 1), "truth": round(float(real.mean()), 1)},
+                    {"label": "momente cu mai mulți oameni afișați decât numărați", "value": over},
+                    {"label": "capete văzute pe un decupaj din intersecție", "engine": crop["yolo"], "truth": crop["heads_by_hand"]}]
+        series = [[round(T - truth[0][0], 1), int(n), round(float(v), 1)] for (T, n), v in zip(truth, shown)]
+        out = {
+            "id": self.id, "case": self.case, "camera_id": self.camera_id, "title": self.title, "passed": bool(blur_ok),
+            "summary": self.summary, "outputs": outputs, "accuracy": accuracy, "features": [], "note": self.note,
+            "video": f"/cazuri/{self.id}.mp4" if info else None, "video_info": info,
+            "clip": {"queue": {"file": "filmarea brută de la local (nu intră în proiect)", **qclip,
+                               "interval_s": [truth[0][0] - self.LEAD_S, truth[-1][0] + 1.0], "processed_frames": rq["frames"],
+                               "processed_every": qstep, "video_interval_s": list(self.VIDEO_QUEUE)},
+                     "crowd": {"file": str(ccfg["source"]), **cclip, "interval_s": [self.CROWD_VIDEO_START, ccfg["end_s"]],
+                               "processed_frames": rc["frames"], "processed_every": cstep, "credit": ccfg.get("credit")}},
+            "truth": truth_out, "engine": engine, "diff": diff,
+            "series": {"label": "oameni care așteaptă la local", "columns": ["time_s", "truth", "engine"], "points": series},
+            "generated_at": int(time.time()),
+        }
+        EVALS.mkdir(parents=True, exist_ok=True)
+        (EVALS / f"{self.id}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n")
+        print(f"{self.id}: coada {rq['frames']} cadre + intersecția {rc['frames']} cadre în {time.time() - t0:.0f} s | "
+              f"la coadă afișat {shown.mean():.1f} față de {real.mean():.1f} numărați de mână ({diff['queue_shown_pct_of_hand']}%), "
+              f"{over} momente peste; în intersecție cel puțin {people.mean():.0f} oameni, {dens.mean():.2f}/m² | "
+              f"blur {'OK' if blur_ok else 'NU TRECE (fără video)'}: claritatea în capete {blur['head_sharpness_vs_source_median']} din sursă "
+              f"(95% sub {blur['head_sharpness_vs_source_p95']}, maxim {blur['head_sharpness_vs_source_max']}, "
+              f"{blur['heads_checked']} capete în {blur['frames_checked']} cadre)"
+              + (f" | video {info['mb']} MB" if info else ""))
+        return out
+
+
+CASES: list[type[Case]] = [QueueFew, QueueMany, Booth, Restricted, FallYes, FallNo, Surge, Real]
 PARAM_OVER: dict = {}   # --param cheie=valoare: params de zonă suprascriși doar pentru rularea asta (funcții în probă)
 
 
@@ -915,6 +1128,8 @@ class zone_params:
 
 
 def run_case(cls: type[Case], video: bool = True) -> dict | None:
+    if getattr(cls, "custom", False):
+        return cls().run_custom(video)
     cams = load_cameras()
     if cls.camera_id not in cams:
         print(f"{cls.id}: camera {cls.camera_id} nu e în cameras.json")

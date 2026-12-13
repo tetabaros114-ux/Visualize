@@ -57,6 +57,7 @@ def run(camera_id: str, seconds: float | None = None, video: str | None = None, 
         _ft, out = proc.process(img, cur_t, time.time(), 0, render=video is not None or on_frame is not None)
         n += 1
         if on_frame is not None:
+            proc.raw_image = img   # cadrul sursei, neatins (eval_all verifică pe el blurul, pe cifre)
             on_frame(i, cur_t, _ft, out, proc)
         if video:
             if writer is None:

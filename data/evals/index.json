@@ -1,5 +1,5 @@
 {
- "generated_at": 1797118294,
+ "generated_at": 1797120502,
  "cases": [
   {
    "id": "toilets_queue_few",
@@ -96,6 +96,16 @@
      "result": "0 alerte"
     }
    ]
+  },
+  {
+   "id": "real_footage",
+   "file": "real_footage.json",
+   "case": 8,
+   "camera_id": "cam_queue_demo",
+   "passed": true,
+   "title": "Pe imagini reale",
+   "video": "/cazuri/real_footage.mp4",
+   "features": []
   }
  ]
 }

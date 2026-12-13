@@ -557,7 +557,8 @@ Video-ul adnotat rulează la viteza scenei (20 s), deci `time_s` = `video.curren
 
 Scenarii (`id` → `case`, `camera_id`): `toilets_queue_few` → 1, `cam_queue_few` · `toilets_queue_many` → 2,
 `cam_queue_many` · `booth_busy` → 3, `cam_booth` · `restricted_backstage` → 4, `cam_restricted` ·
-`fall_yes_plaza` → 5, `cam_fall` · `fall_no_plaza` → 6, `cam_fall_no` · `crowd_surge` → 7, `cam_surge`.
+`fall_yes_plaza` → 5, `cam_fall` · `fall_no_plaza` → 6, `cam_fall_no` · `crowd_surge` → 7, `cam_surge` ·
+`real_footage` → 8, `cam_queue_demo` (filmări reale, vezi 8.5).
 Un scenariu care lipsește din `index.json` nu a fost încă evaluat (pe pagină: „În lucru”).
 
 ### 8.2 `<scenariu>.json`
@@ -603,6 +604,7 @@ Un scenariu care lipsește din `index.json` nu a fost încă evaluat (pe pagină
 | `restricted_backstage` | 4 intrări (K1, K4, K5, K6); K2, K3 nu intră; cel mult 3 în zonă | alertele `safety`, potrivite cu omul din adevăr după chenar |
 | `fall_yes_plaza` / `fall_no_plaza` | 3 căderi a câte 12 s / 9 oameni în posturi joase, zero alerte | alertele de cădere |
 | `crowd_surge` | densitatea pe cadru (`count_per_frame.csv`), valul între 6 și 11 s | densitatea pe jumătăți, alerta „val în mulțime” |
+| `real_footage` | coada reală: 14–17 oameni, numărați de mână de Luca în 21 de momente; intersecția: fără numărătoare pe tot cadrul | cifra afișată la coadă față de numărătoare; ce vede engine-ul în intersecție; blurul din video, pe cifre |
 
 ### 8.4 Funcțiile noi din 13 dec: ce trimite engine-ul (aditiv; implicit oprite, se pornesc din `params`)
 
@@ -668,3 +670,30 @@ face una nouă). `density` și `level` sunt „cel puțin”, ca în metrica zon
 
 `series` din `crowd_surge.json` are șase coloane: `time_s`, `truth_front`, `engine_front`, `truth_back`,
 `engine_back` (oameni/m²) și `motion_speed` (m/s, cea mai mare dintre cele două zone).
+
+### 8.5 Cazul 8, `real_footage`: aceleași reguli pe filmări reale
+
+Nu e un clip Blender, deci are câteva câmpuri altfel (restul e ca la 8.2; `outputs`, `accuracy`, `note`,
+`summary`, `passed` și `video` se citesc la fel):
+
+- **Coada de la local** rulează pe `cam_queue_real` (filmarea brută, secundele 610–821, micșorată la 1080p, cu
+  detectorul și memoria din `cameras.json` / zone), exact ca `exp_queue_count --verify`. Adevărul e numărătoarea
+  de mână a lui Luca din `data/ground_truth.json`: `truth.queue` = `{counted_by, interval_s, moments,
+  people_mean, people_min, people_max, per_moment, departures_total}`; `engine.queue` = `{camera_id, model,
+  imgsz, people_memory_s, rate_source, shown_mean, yolo_now_mean, per_moment, accuracy, mean_error,
+  departures_shown: false}` (`accuracy` = 1 − eroarea medie / media numărată de mână). Plecările și timpul
+  estimat nu se afișează la coada asta (`rate_source: "off"`).
+- **Intersecția** rulează pe `cam_crowd` cu setările din demo; cifrele sunt de pe bucla 25–30,6 s:
+  `engine.crowd` = `{camera_id, zone_id, interval_s, people_mean, people_min, people_max, density_mean,
+  area_m2, levels}`. Nu există numărătoare de mână pe tot cadrul: `truth.crowd.crop` = un decupaj numărat de
+  mână (`heads_by_hand`, `yolo`).
+- `clip` are două părți (`clip.queue`, `clip.crowd`), fiecare cu mărimea, fps-ul, intervalul și cadrele procesate.
+- `series`: `["time_s", "truth", "engine"]`, câte un punct la 10 s (cele 21 de momente numărate de mână;
+  `time_s` e față de primul moment, NU timpul din video).
+- **Video-ul** (`/cazuri/real_footage.mp4`, 1280×720, 12 cadre/s): 30 s din coadă, **cu blurul engine-ului în el**,
+  apoi intersecția (9,6 s); `video_info.parts` = `[{what, from_s, to_s}]`, `video_info.blurred: true`.
+  Timpul din video nu e timpul din `series`.
+- **Blurul se verifică pe cifre** la fiecare cadru al cozii care intră în video (`engine.blur_check`): claritatea
+  (varianța Laplacianului) din dreptunghiul fiecărui cap, în cadrul blurat față de sursă. Dacă 95% din capete nu
+  sunt sub `limit_p95` (0,1) sau un singur cadru a ieșit fără blur, **video-ul nu se scrie**, `video` e `null`
+  și `passed` e `false` (pe pagină „În lucru”).
