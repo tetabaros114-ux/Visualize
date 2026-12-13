@@ -82,11 +82,15 @@ function liveHref(cameraId: string | null, fallback: string) {
 
 const fmt = (v: number) => v.toLocaleString("ro-RO", { maximumFractionDigits: 2 });
 
+/** O măsurătoare, nu o numărătoare: eticheta are unitatea în paranteză („direcția valului (grade)”,
+ *  „timp mediu (s)”, „timp la sol (s, în medie)”). */
+const MEASURE = /\((?:grade|s|min|m\/s|%)[,)]/;
+
 /** Engine față de adevăr: „4 din 4 intrări prinse” la numărători; altfel (engine-ul vede mai mult decât
- *  adevărul sau valori cu zecimale, ca un timp) „oameni în zonă (maxim): 4 față de 3”. */
+ *  adevărul, valori cu zecimale sau o măsurătoare, ca un unghi) „oameni în zonă (maxim): 4 față de 3”. */
 function accText(a: CaseAccuracy) {
   if (a.engine != null && a.truth != null) {
-    const count = Number.isInteger(a.engine) && Number.isInteger(a.truth) && a.engine <= a.truth;
+    const count = Number.isInteger(a.engine) && Number.isInteger(a.truth) && a.engine <= a.truth && !MEASURE.test(a.label);
     return count ? `${fmt(a.engine)} din ${fmt(a.truth)} ${a.label}` : `${a.label}: ${fmt(a.engine)} față de ${fmt(a.truth)}`;
   }
   return `${fmt(a.value!)} ${a.label}`;
