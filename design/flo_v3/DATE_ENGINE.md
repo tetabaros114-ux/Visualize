@@ -593,6 +593,9 @@ Un scenariu care lipsește din `index.json` nu a fost încă evaluat (pe pagină
 - `truth`, `engine`, `diff`: detaliile evaluării, altele la fiecare scenariu (cadre, momente, ID-urile din
   adevăr); sunt pentru cine vrea să le arate, pagina se poate descurca fără ele.
 - `series` (opțional): o serie în timp adevăr / engine, pentru un grafic mic.
+- `partial` (doar la `crowd_surge`): `null` când clipul e întreg; `{covered_s, of_s, frames, of_frames}` cât
+  evaluarea e făcută pe clipul parțial (randarea nu e gata). Atunci `note` începe cu „Evaluare pe clipul
+  parțial: primele 11 s din 20…”, iar video-ul are 11 s. Partea calmă și valul sunt întregi în primele 11 s.
 
 ### 8.3 Ce se verifică la fiecare
 

@@ -19,11 +19,6 @@
    "value": 1
   },
   {
-   "label": "rata de renunțare",
-   "value": 33,
-   "unit": "%"
-  },
-  {
    "label": "timp estimat",
    "value": 4.9,
    "unit": "min"
@@ -196,7 +191,8 @@
     "t": 17.0,
     "waited_s": 14.8
    }
-  }
+  },
+  "abandon_rate_pct": 33
  },
  "diff": {
   "departures": {
@@ -475,5 +471,5 @@
    ]
   ]
  },
- "generated_at": 1797115410
+ "generated_at": 1797122098
 }
